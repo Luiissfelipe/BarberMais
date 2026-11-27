@@ -13,6 +13,11 @@ export const MensagensTecnicas = {
     texto:
       'Não foi possível concluir a operação. Tente novamente em instantes.',
   },
+  TROCA_DE_SENHA_PENDENTE: {
+    codigo: 'TROCA_DE_SENHA_PENDENTE',
+    status: 403,
+    texto: 'Troque a senha para continuar.',
+  },
   NAO_ENCONTRADO: {
     codigo: 'NAO_ENCONTRADO',
     status: 404,

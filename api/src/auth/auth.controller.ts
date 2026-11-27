@@ -9,6 +9,7 @@ import {
 } from '@nestjs/common';
 import {
   ApiBearerAuth,
+  ApiNoContentResponse,
   ApiOkResponse,
   ApiOperation,
   ApiServiceUnavailableResponse,
@@ -19,10 +20,15 @@ import type { Request } from 'express';
 import { ApiErros } from '../common/erros/api-erros.js';
 import { RespostaErroDto } from '../common/erros/resposta-erro.dto.js';
 import { AuthService } from './auth.service.js';
+import { PermitirComTrocaPendente } from './decorators/permitir-com-troca-pendente.decorator.js';
 import { Publico } from './decorators/publico.decorator.js';
-import { UsuarioAtual } from './decorators/usuario-atual.decorator.js';
+import {
+  TokenAtual,
+  UsuarioAtual,
+} from './decorators/usuario-atual.decorator.js';
 import { LoginDto } from './dto/login.dto.js';
 import { SessaoDto } from './dto/sessao.dto.js';
+import { TrocarSenhaDto } from './dto/trocar-senha.dto.js';
 import { UsuarioAtualDto } from './dto/usuario-atual.dto.js';
 import type { UsuarioAutenticado } from './perfil.js';
 
@@ -34,6 +40,7 @@ export class AuthController {
 
   @Get('eu')
   @Header('Cache-Control', 'no-store')
+  @PermitirComTrocaPendente()
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Dados do usuário autenticado e seus perfis' })
   @ApiOkResponse({ type: UsuarioAtualDto })
@@ -47,6 +54,41 @@ export class AuthController {
       trocaSenhaPendente: usuario.trocaSenhaPendente,
       perfis: usuario.perfis,
     };
+  }
+
+  @Post('trocar-senha')
+  @HttpCode(204)
+  @PermitirComTrocaPendente()
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Trocar a própria senha' })
+  @ApiNoContentResponse({ description: 'Senha trocada' })
+  @ApiServiceUnavailableResponse({
+    description: 'Serviço de autenticação indisponível (SERVICO_INDISPONIVEL)',
+    type: RespostaErroDto,
+  })
+  trocarSenha(
+    @UsuarioAtual() usuario: UsuarioAutenticado,
+    @Body() dto: TrocarSenhaDto,
+    @Req() req: Request,
+  ): Promise<void> {
+    return this.service.trocarSenha(usuario, dto, req.ip);
+  }
+
+  @Post('sair')
+  @HttpCode(204)
+  @PermitirComTrocaPendente()
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Encerrar a sessão atual' })
+  @ApiNoContentResponse({ description: 'Sessão encerrada' })
+  @ApiServiceUnavailableResponse({
+    description: 'Serviço de autenticação indisponível (SERVICO_INDISPONIVEL)',
+    type: RespostaErroDto,
+  })
+  sair(
+    @UsuarioAtual() usuario: UsuarioAutenticado,
+    @TokenAtual() token: string,
+  ): Promise<void> {
+    return this.service.sair(usuario.id, token);
   }
 
   @Publico()

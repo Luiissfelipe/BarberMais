@@ -10,6 +10,7 @@ import {
 import type { SessaoSupabase } from '../supabase/supabase-admin.service.js';
 import { AuthRepository, MINUTOS_DE_BLOQUEIO } from './auth.repository.js';
 import type { TentativaReservada } from './auth.repository.js';
+import type { TrocarSenhaDto } from './dto/trocar-senha.dto.js';
 import { Perfil } from './perfil.js';
 import type { UsuarioAutenticado } from './perfil.js';
 import { ValidadorToken } from './validador-token.service.js';
@@ -86,6 +87,73 @@ export class AuthService {
     await this.repository.zerarTentativas(usuario.id);
     this.logger.log('Login concluído', { usuarioId: usuario.id });
     return sessao;
+  }
+
+  async trocarSenha(
+    usuario: UsuarioAutenticado,
+    dto: TrocarSenhaDto,
+    ip: string | undefined,
+  ): Promise<void> {
+    const confere = await this.executarNoSupabase(
+      usuario.id,
+      'conferir senha',
+      () => this.supabase.verificarSenha(usuario.email, dto.senhaAtual, ip),
+    );
+    if (!confere) {
+      this.logger.warn('Troca de senha recusada: senha atual incorreta', {
+        usuarioId: usuario.id,
+      });
+      throw new ErroDeNegocio(Mensagens.MSGE_44);
+    }
+    if (dto.novaSenha === dto.senhaAtual) {
+      throw new ErroDeNegocio(Mensagens.MSGE_45);
+    }
+    if (dto.confirmacao !== dto.novaSenha) {
+      throw new ErroDeNegocio(Mensagens.MSGE_46);
+    }
+
+    await this.executarNoSupabase(usuario.id, 'definir senha', () =>
+      this.supabase.definirSenha(usuario.id, dto.novaSenha),
+    );
+    try {
+      await this.repository.concluirTrocaDeSenha(usuario.id);
+    } catch (erro) {
+      this.logger.error(
+        'Senha trocada no Supabase, mas a pendência não foi zerada',
+        {
+          usuarioId: usuario.id,
+        },
+      );
+      throw erro;
+    }
+    this.logger.log('Senha trocada', { usuarioId: usuario.id });
+  }
+
+  async sair(usuarioId: string, token: string): Promise<void> {
+    await this.executarNoSupabase(usuarioId, 'encerrar sessão', () =>
+      this.supabase.encerrarSessao(token),
+    );
+    this.logger.log('Saída concluída', { usuarioId });
+  }
+
+  private async executarNoSupabase<T>(
+    usuarioId: string,
+    operacao: string,
+    chamada: () => Promise<T>,
+  ): Promise<T> {
+    try {
+      return await chamada();
+    } catch (erro) {
+      if (erro instanceof SupabaseIndisponivel) {
+        this.logger.warn('Serviço de autenticação indisponível', {
+          usuarioId,
+          operacao,
+          statusSupabase: erro.status,
+        });
+        throw new ErroDeNegocio(MensagensTecnicas.SERVICO_INDISPONIVEL);
+      }
+      throw erro;
+    }
   }
 
   private async autenticar(

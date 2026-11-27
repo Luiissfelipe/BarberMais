@@ -72,6 +72,13 @@ export class AuthRepository {
     });
   }
 
+  async concluirTrocaDeSenha(id: string): Promise<void> {
+    await this.txHost.tx.usuario.updateMany({
+      where: { id },
+      data: { trocaSenhaPendente: false },
+    });
+  }
+
   async buscarMinutosDeBloqueioRestantes(id: string): Promise<number> {
     const linhas = await this.txHost.tx.$queryRaw<{ minutos: number }[]>`
       SELECT GREATEST(

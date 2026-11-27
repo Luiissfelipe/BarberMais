@@ -5,8 +5,10 @@ import { ClsService } from 'nestjs-cls';
 import type { ContextoRequisicao } from '../common/contexto-requisicao.js';
 import { ErroDeNegocio } from '../common/erros/erro-de-negocio.js';
 import { Mensagens } from '../common/mensagens/mensagens.js';
+import { MensagensTecnicas } from '../common/mensagens/mensagens-tecnicas.js';
 import { AuthService } from './auth.service.js';
 import { CHAVE_PERFIS } from './decorators/perfis.decorator.js';
+import { CHAVE_PERMITIR_COM_TROCA_PENDENTE } from './decorators/permitir-com-troca-pendente.decorator.js';
 import { CHAVE_PUBLICO } from './decorators/publico.decorator.js';
 import type { RequisicaoAutenticada } from './decorators/usuario-atual.decorator.js';
 import type { Perfil } from './perfil.js';
@@ -35,7 +37,18 @@ export class AuthGuard implements CanActivate {
     )?.[1];
     const usuario = await this.service.identificar(token);
     requisicao.usuario = usuario;
+    requisicao.token = token;
     this.cls.set('usuarioId', usuario.id);
+
+    if (
+      usuario.trocaSenhaPendente &&
+      !this.reflector.getAllAndOverride<boolean>(
+        CHAVE_PERMITIR_COM_TROCA_PENDENTE,
+        alvos,
+      )
+    ) {
+      throw new ErroDeNegocio(MensagensTecnicas.TROCA_DE_SENHA_PENDENTE);
+    }
 
     const perfisExigidos = this.reflector.getAllAndOverride<
       Perfil[] | undefined
