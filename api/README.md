@@ -103,6 +103,19 @@ Recebe `email` e `senha` e devolve a sessão do Supabase como está (`access_tok
 - Log: `warn` para tentativa inválida e para bloqueio, `log` para login concluído; só `usuarioId`, nunca e-mail nem senha.
 - Ainda não confere o profissional inativo (`MSGE-49`): depende do model `Profissional`, que nasce com o RF-01.
 
+## Autenticação das rotas e perfis
+
+- **Todas as rotas exigem sessão por padrão**: o `AuthGuard` (`src/auth/auth.guard.ts`) é global (`APP_GUARD`). Rota aberta precisa de `@Publico()` (`src/auth/decorators/publico.decorator.ts`); hoje só o `POST /auth/login`. Rotas que não existem respondem 404 sem passar pelo guard.
+- **Token**: `Authorization: Bearer <access_token>` (o esquema vale em qualquer caixa). O `ValidadorToken` valida a assinatura localmente com `jose`, no JWKS do projeto (`<SUPABASE_URL>/auth/v1/.well-known/jwks.json`, derivado da `SUPABASE_URL`, sem variável nova), aceita só `ES256`, exige o emissor `<SUPABASE_URL>/auth/v1`, a audiência `authenticated` e as claims `sub` (UUID) e `exp`. As chaves ficam em cache por 10 min, são recarregadas quando aparece um `kid` desconhecido (no máximo a cada 30 s) e a busca tem prazo de 5 s (valores fixados em `validador-token.service.ts`). Passados os 10 min, o `jose` busca as chaves de novo e **não** reaproveita as antigas se a busca falhar: com o Supabase fora do ar, as requisições autenticadas respondem 503 até ele voltar. A validade do token tem tolerância de 5 s de relógio.
+- **Sessão de 8 horas**: pelo carimbo `amr[method=password].timestamp` do token, que é o instante do login e se mantém quando o token é renovado (conferido no código do Supabase e com o projeto real: o carimbo é o mesmo antes e depois da renovação, e o guard aceita o token renovado). Passadas 8 h do login, o token deixa de valer mesmo que ainda não tenha expirado, e o front precisa pedir novo login. Token sem esse carimbo, com carimbo inválido ou no futuro (acima de 1 min de diferença de relógio) é recusado; se houver mais de um carimbo `password`, vale o mais antigo.
+- **Respostas**: sem token, token malformado, expirado, de outra chave, com `alg` diferente de `ES256`, sem o carimbo do login, com sessão de mais de 8 h ou de usuário que não existe em `Usuario` → `401` `MSGE-48`. Falha ao obter as chaves do Supabase (fora do ar, prazo de 5 s, resposta inválida) → `503` `SERVICO_INDISPONIVEL`, e **não** `401`, para uma falha do Supabase não deslogar todos os usuários. Perfil insuficiente → `403` `MSGE-47` (a checagem de perfil vem depois da de sessão: sem token é sempre `401`).
+- **Perfis**: `@Perfis(Perfil.ADMINISTRADOR)`, `@Perfis(Perfil.PROFISSIONAL)` ou os dois juntos, em controller ou método (`src/auth/decorators/perfis.decorator.ts`); sem `@Perfis`, qualquer usuário autenticado entra. O perfil vem de `Usuario.administrador`: o Administrador tem o perfil `ADMINISTRADOR`; os demais, `PROFISSIONAL`. Uma rota que o item 4.4 libera a ambos leva os dois perfis na lista. `@Perfis` exige ao menos um perfil (não compila vazio), e o do **método substitui** o do controller, não soma. **Cuidado**: controller ou método novo sem `@Perfis` fica aberto a qualquer usuário autenticado, inclusive o Profissional: conferir a coluna do Administrador e a do Profissional no item 4.4 ao criar cada rota. `@Publico()` também vale por herança de classe e não tem como ser desfeito num método.
+- **Usuário autenticado**: o guard grava o `usuarioId` no contexto da requisição (`ContextoRequisicao`, usado pelo registro de operações e pela linha de log) e o usuário completo na requisição; o controller o recebe com `@UsuarioAtual()` e passa o `id` ao service. O service nunca lê o corpo da requisição para saber quem é o usuário.
+- **`GET /auth/eu`**: devolve `id`, `nome`, `email`, `trocaSenhaPendente` e `perfis` do usuário autenticado, para o front montar o painel (a resposta do login só traz a sessão), com `Cache-Control: no-store`. A resposta é montada campo a campo: um campo novo em `UsuarioAutenticado` não vai para a resposta sem ser incluído de propósito.
+- **Sessão depois de sair**: o guard confere a assinatura e o `Usuario`, não consulta o Supabase a cada requisição; um access token já emitido vale até o `exp` (1 h por padrão) mesmo depois de a sessão ser encerrada (risco conhecido e aceito; só o refresh token deixa de funcionar). Reduzir o tempo de vida do token no painel do Supabase diminui essa janela.
+- **Log**: a recusa aparece na linha da requisição (`warn`, 401/403); falha do JWKS gera um `warn` com o nome e o `code` do erro. Nunca se registra o token.
+- Ainda não confere o profissional inativo (`MSGE-49`), que depende do model `Profissional`, e ainda não obriga a troca de senha pendente (`trocaSenhaPendente`): isso entra na T09.
+
 ## Transações e registro de operações (RNF-11)
 
 - As transações usam `nestjs-cls` com o adaptador do Prisma. O service abre a transação com `@Transactional()` e os repositories usam o `TransactionHost` (`txHost.tx`) em vez do `PrismaService`; no construtor, `@Inject(TransactionHost) private readonly txHost: TransacaoHost`, com o tipo `TransacaoHost` de `src/database/transacao-host.ts` (o `@Inject` é necessário porque o tipo é um alias): assim tudo que o service grava, inclusive o registro da operação, entra na mesma transação. Se o método lançar um erro, tudo é desfeito. Nunca use `prisma.$transaction` direto.
@@ -149,10 +162,10 @@ src/
 ├─ config/                 leitura e validação das variáveis de ambiente (RNF-14)
 ├─ database/               PrismaService e módulo global do banco
 ├─ generated/              client do Prisma (gerado, fora do git)
-├─ common/                 contexto e log da requisição, erros, validação, mensagens e documentação; guards [a criar]
+├─ common/                 contexto e log da requisição, erros, validação, mensagens e documentação
 ├─ registro-operacao/      registro de operações sensíveis (RNF-11)
 ├─ supabase/               cliente do Supabase (contas, senhas e login)
-├─ auth/                   login (`POST /auth/login`); guard, troca de senha e saída [a criar]
+├─ auth/                   login, guard global, perfis, `GET /auth/eu`; troca de senha e saída [a criar]
 ├─ instalacao/             comando que instala o Administrador (fora da API HTTP)
 └─ <modulo>/               um por área: barbearia, servicos,
                            profissionais, clientes, planos-assinatura [a criar]

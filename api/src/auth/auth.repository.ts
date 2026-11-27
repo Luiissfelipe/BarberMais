@@ -24,6 +24,10 @@ export class AuthRepository {
     });
   }
 
+  buscarUsuarioPorId(id: string): Promise<Usuario | null> {
+    return this.txHost.tx.usuario.findUnique({ where: { id } });
+  }
+
   async reservarTentativa(id: string): Promise<TentativaReservada | null> {
     const linhas = await this.txHost.tx.$queryRaw<TentativaReservada[]>`
       UPDATE "Usuario" SET

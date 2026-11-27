@@ -5,6 +5,7 @@ import {
   ApiForbiddenResponse,
   ApiInternalServerErrorResponse,
   ApiNotFoundResponse,
+  ApiServiceUnavailableResponse,
   ApiUnauthorizedResponse,
   ApiUnprocessableEntityResponse,
 } from '@nestjs/swagger';
@@ -39,6 +40,11 @@ export function ApiErros() {
     }),
     ApiInternalServerErrorResponse({
       description: 'Falha inesperada',
+      type: RespostaErroDto,
+    }),
+    ApiServiceUnavailableResponse({
+      description:
+        'Serviço de autenticação sem resposta (SERVICO_INDISPONIVEL); não é sessão perdida',
       type: RespostaErroDto,
     }),
   );
