@@ -31,7 +31,7 @@ docker compose up -d --build
 
 ## Variáveis de ambiente (RNF-14)
 
-A API valida as variáveis ao subir (`src/config/env.validation.ts`). Todas as que ela lê são obrigatórias e não têm valor padrão: se faltar alguma ou for inválida, a API não inicia e lista quais são. O arquivo `.env` não vai para o git; o modelo é o `.env.example`. Cada tarefa que precisar de uma variável nova a declara em `env.validation.ts` e no `.env.example` e a documenta nesta tabela.
+A API valida as variáveis ao subir (`src/config/env.validation.ts`). Todas as que ela lê são obrigatórias e não têm valor padrão, exceto `ADMIN_*` (opcionais, abaixo): se faltar alguma obrigatória ou alguma for inválida, a API não inicia e lista quais são. O arquivo `.env` não vai para o git; o modelo é o `.env.example`. Cada tarefa que precisar de uma variável nova a declara em `env.validation.ts` e no `.env.example` e a documenta nesta tabela.
 
 | Variável | Valores | Uso |
 |---|---|---|
@@ -41,6 +41,9 @@ A API valida as variáveis ao subir (`src/config/env.validation.ts`). Todas as q
 | `POSTGRES_PASSWORD` | só letras e números, não vazio | Senha do PostgreSQL (lido só pelo Docker Compose, por enquanto) |
 | `POSTGRES_DB` | texto | Banco criado na primeira subida (lido só pelo Docker Compose, por enquanto) |
 | `DATABASE_URL` | `postgresql://usuario:senha@host:porta/banco` | Conexão da API e do Prisma com o banco |
+| `SUPABASE_URL` | `https://<projeto>.supabase.co` | URL do projeto Supabase |
+| `SUPABASE_SECRET_KEY` | `sb_secret_...` | Chave secreta do Supabase (só no servidor, nunca no front nem no git) |
+| `ADMIN_EMAIL`, `ADMIN_SENHA`, `ADMIN_NOME` | e-mail válido, senha com 8 ou mais caracteres, nome | Opcionais (valor vazio vale como ausente). Usadas só por `npm run instalar:administrador`. A senha só com letras e números (no Docker, `$` e `#` mudam a senha sem aviso, como em `POSTGRES_PASSWORD`). Apague a linha `ADMIN_SENHA` do `.env` depois de instalar |
 
 No `.env`, `DATABASE_URL` aponta para `localhost`, para a API e o Prisma rodando na sua máquina. No Docker, o Compose a substitui por uma URL montada com `POSTGRES_*` e o host `postgres`. O Compose monta essa URL com a senha como ela está no `.env`, sem codificar, e `/`, `#` e `?` quebram a URL (o `migrate` sai com erro 1), enquanto o `$` é interpretado pelo próprio Compose e a senha muda sem aviso. Por isso use uma senha só com letras e números, por exemplo `openssl rand -hex 24`. Mantenha `DATABASE_URL` (a do `.env`, usada fora do Docker) e `POSTGRES_*` com os mesmos valores.
 
@@ -53,6 +56,7 @@ No `.env`, `DATABASE_URL` aponta para `localhost`, para a API e o Prisma rodando
 | `npm run format` | Formata com o Prettier |
 | `npm run start:dev` | Sobe em modo desenvolvimento |
 | `npm run start:prod` | Sobe o build de `dist/` |
+| `npm run instalar:administrador` | Compila e cria a conta do Administrador (no Supabase e em `Usuario`). Veja "Instalação do Administrador" |
 | `npx prisma migrate dev --name <nome>` | Cria e aplica uma migration a partir do `schema.prisma` (desenvolvimento) |
 | `npx prisma migrate deploy` | Aplica as migrations pendentes (sem criar nenhuma) |
 | `npx prisma generate` | Gera o client em `src/generated/prisma` |
@@ -69,6 +73,20 @@ No `.env`, `DATABASE_URL` aponta para `localhost`, para a API e o Prisma rodando
 docker compose up -d postgres
 npx prisma migrate deploy
 ```
+
+## E-mail do usuário
+
+O e-mail é gravado sem espaços nas pontas e em minúsculas, e é único sem diferenciar maiúsculas e minúsculas: o índice `Usuario_email_minusculo_key` é sobre `lower("email")` (migration escrita à mão; o Prisma não expressa índice por expressão, por isso o `schema.prisma` não tem `@unique` em `email`). Toda busca por e-mail deve normalizá-lo antes. O Supabase também grava e compara o e-mail em minúsculas.
+
+## Instalação do Administrador
+
+A conta do Administrador não tem rota de cadastro: é criada na instalação.
+
+1. Preencha `ADMIN_EMAIL`, `ADMIN_SENHA` (8 ou mais caracteres) e `ADMIN_NOME` no `.env`, com o banco no ar e as migrations aplicadas.
+2. Rode `npm run instalar:administrador` (ou, no Docker, `docker compose run --rm api node dist/instalacao/instalar-administrador.js`).
+3. Apague a linha `ADMIN_SENHA` do `.env` (a linha inteira, não só o valor).
+
+O comando cria a conta no Supabase (e-mail já confirmado) e a linha em `Usuario` com o mesmo `id` e `administrador = true`. Pode ser rodado de novo: se o Administrador já existe, só confere que o `id` do banco é o da conta no Supabase (precisa só de `ADMIN_EMAIL`) e registra isso. Se a conta existe no Supabase mas não há linha no banco (execução interrompida, ou conta criada por outra pessoa antes), reaproveita a conta **e redefine a senha para `ADMIN_SENHA`**, para que uma senha escolhida por terceiros não valha. Se o e-mail pertencer a um usuário que não é Administrador, ou o `id` do banco não bater com o do Supabase, falha sem alterar nada. O log traz só identificadores.
 
 ## Transações e registro de operações (RNF-11)
 
@@ -118,6 +136,8 @@ src/
 ├─ generated/              client do Prisma (gerado, fora do git)
 ├─ common/                 contexto e log da requisição, erros, validação, mensagens e documentação; guards [a criar]
 ├─ registro-operacao/      registro de operações sensíveis (RNF-11)
+├─ supabase/               cliente administrativo do Supabase (contas e senhas)
+├─ instalacao/             comando que instala o Administrador (fora da API HTTP)
 └─ <modulo>/               um por área: auth, barbearia, servicos,
                            profissionais, clientes, planos-assinatura [a criar]
 ```
