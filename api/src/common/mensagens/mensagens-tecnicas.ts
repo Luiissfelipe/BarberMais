@@ -7,6 +7,12 @@ export const MensagensTecnicas = {
     texto:
       'Não foi possível concluir a operação. Tente novamente em instantes.',
   },
+  SERVICO_INDISPONIVEL: {
+    codigo: 'SERVICO_INDISPONIVEL',
+    status: 503,
+    texto:
+      'Não foi possível concluir a operação. Tente novamente em instantes.',
+  },
   NAO_ENCONTRADO: {
     codigo: 'NAO_ENCONTRADO',
     status: 404,
