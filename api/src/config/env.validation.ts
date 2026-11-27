@@ -62,6 +62,14 @@ export class VariaveisAmbiente {
   SUPABASE_SECRET_KEY!: string;
 
   @IsOptional()
+  @Transform(aparar)
+  @Matches(/^https?:\/\/[^\s,/]+(\s*,\s*https?:\/\/[^\s,/]+)*$/, {
+    message:
+      'CORS_ORIGENS deve ter origens http(s)://host[:porta] separadas por vírgula, sem barra no fim',
+  })
+  CORS_ORIGENS?: string;
+
+  @IsOptional()
   @Transform(apararEMinusculas)
   @IsEmail({}, { message: 'ADMIN_EMAIL deve ser um e-mail válido' })
   ADMIN_EMAIL?: string;
@@ -75,6 +83,13 @@ export class VariaveisAmbiente {
   @Transform(aparar)
   @IsNotEmpty({ message: 'ADMIN_NOME não pode ficar vazio' })
   ADMIN_NOME?: string;
+}
+
+export function listarOrigensCors(valor: string | undefined): string[] {
+  return (valor ?? '')
+    .split(',')
+    .map((origem) => origem.trim().toLowerCase())
+    .filter((origem) => origem !== '');
 }
 
 export function validarVariaveisAmbiente(
