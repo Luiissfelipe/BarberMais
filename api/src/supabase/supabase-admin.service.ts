@@ -1,7 +1,11 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { createClient, isAuthRetryableFetchError } from '@supabase/supabase-js';
-import type { SupabaseClient } from '@supabase/supabase-js';
+import {
+  createClient,
+  isAuthRetryableFetchError,
+  isAuthSessionMissingError,
+} from '@supabase/supabase-js';
+import type { AuthError, SupabaseClient } from '@supabase/supabase-js';
 import { normalizarEmail } from '../common/normalizar-email.js';
 import type { VariaveisAmbiente } from '../config/env.validation.js';
 
@@ -34,23 +38,35 @@ export interface SessaoSupabase {
   token_type: string;
 }
 
+const CODIGOS_DE_SESSAO_ENCERRADA: readonly string[] = [
+  'session_not_found',
+  'user_not_found',
+];
 const POR_PAGINA = 1000;
-const PRAZO_DO_LOGIN_MS = 10_000;
+const PRAZO_DAS_CHAMADAS_MS = 10_000;
 const OPCOES_DE_SESSAO = {
   autoRefreshToken: false,
   persistSession: false,
 } as const;
 
+function sessaoJaEncerrada(erro: AuthError): boolean {
+  return (
+    isAuthSessionMissingError(erro) ||
+    (erro.code !== undefined && CODIGOS_DE_SESSAO_ENCERRADA.includes(erro.code))
+  );
+}
+
 function fetchComPrazo(...args: Parameters<typeof fetch>) {
   const [entrada, opcoes] = args;
   return fetch(entrada, {
     ...opcoes,
-    signal: AbortSignal.timeout(PRAZO_DO_LOGIN_MS),
+    signal: AbortSignal.timeout(PRAZO_DAS_CHAMADAS_MS),
   });
 }
 
 @Injectable()
 export class SupabaseAdminService {
+  private readonly logger = new Logger(SupabaseAdminService.name);
   private readonly cliente: SupabaseClient;
   private readonly url: string;
   private readonly chaveSecreta: string;
@@ -60,7 +76,49 @@ export class SupabaseAdminService {
     this.chaveSecreta = config.get('SUPABASE_SECRET_KEY', { infer: true });
     this.cliente = createClient(this.url, this.chaveSecreta, {
       auth: OPCOES_DE_SESSAO,
+      global: { fetch: fetchComPrazo },
     });
+  }
+
+  async verificarSenha(
+    email: string,
+    senha: string,
+    ip: string | undefined,
+  ): Promise<boolean> {
+    let sessao: SessaoSupabase;
+    try {
+      sessao = await this.entrar(email, senha, ip);
+    } catch (erro) {
+      if (erro instanceof CredenciaisInvalidas) {
+        return false;
+      }
+      throw erro;
+    }
+    await this.encerrarSessao(sessao.access_token).catch((erro: unknown) => {
+      this.logger.warn(
+        'Sessão aberta pela conferência da senha não foi encerrada',
+        {
+          erro: erro instanceof Error ? erro.name : 'desconhecido',
+        },
+      );
+    });
+    return true;
+  }
+
+  async definirSenha(id: string, senha: string): Promise<void> {
+    const { error } = await this.cliente.auth.admin.updateUserById(id, {
+      password: senha,
+    });
+    if (error) {
+      throw this.traduzirFalha(error);
+    }
+  }
+
+  async encerrarSessao(token: string): Promise<void> {
+    const { error } = await this.cliente.auth.admin.signOut(token, 'local');
+    if (error && !sessaoJaEncerrada(error)) {
+      throw this.traduzirFalha(error);
+    }
   }
 
   async entrar(
@@ -83,10 +141,7 @@ export class SupabaseAdminService {
       if (error.code === 'invalid_credentials') {
         throw new CredenciaisInvalidas();
       }
-      if (error.status === 429 || isAuthRetryableFetchError(error)) {
-        throw new SupabaseIndisponivel(error.status ?? 0);
-      }
-      throw error;
+      throw this.traduzirFalha(error);
     }
     const { session } = data;
     return {
@@ -143,5 +198,12 @@ export class SupabaseAdminService {
       pagina = data.nextPage;
     }
     return null;
+  }
+
+  private traduzirFalha(erro: AuthError): Error {
+    if (erro.status === 429 || isAuthRetryableFetchError(erro)) {
+      return new SupabaseIndisponivel(erro.status ?? 0);
+    }
+    return erro;
   }
 }
