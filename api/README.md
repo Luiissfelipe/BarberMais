@@ -31,7 +31,7 @@ docker compose up -d --build
 
 ## Variáveis de ambiente (RNF-14)
 
-A API valida as variáveis ao subir (`src/config/env.validation.ts`). Todas as que ela lê são obrigatórias e não têm valor padrão: se faltar alguma ou for inválida, a API não inicia e lista quais são. O arquivo `.env` não vai para o git; o modelo é o `.env.example`. Cada tarefa que precisar de uma variável nova a declara em `env.validation.ts` e no `.env.example` e a documenta nesta tabela.
+A API valida as variáveis ao subir (`src/config/env.validation.ts`). Todas as que ela lê são obrigatórias e não têm valor padrão, exceto `CORS_ORIGENS` e `ADMIN_*` (opcionais, abaixo): se faltar alguma obrigatória ou alguma for inválida, a API não inicia e lista quais são. O arquivo `.env` não vai para o git; o modelo é o `.env.example`. Cada tarefa que precisar de uma variável nova a declara em `env.validation.ts` e no `.env.example` e a documenta nesta tabela.
 
 | Variável | Valores | Uso |
 |---|---|---|
@@ -41,6 +41,10 @@ A API valida as variáveis ao subir (`src/config/env.validation.ts`). Todas as q
 | `POSTGRES_PASSWORD` | só letras e números, não vazio | Senha do PostgreSQL (lido só pelo Docker Compose, por enquanto) |
 | `POSTGRES_DB` | texto | Banco criado na primeira subida (lido só pelo Docker Compose, por enquanto) |
 | `DATABASE_URL` | `postgresql://usuario:senha@host:porta/banco` | Conexão da API e do Prisma com o banco |
+| `SUPABASE_URL` | `https://<projeto>.supabase.co` | URL do projeto Supabase |
+| `SUPABASE_SECRET_KEY` | `sb_secret_...` | Chave secreta do Supabase (só no servidor, nunca no front nem no git) |
+| `CORS_ORIGENS` | origens `http(s)://host[:porta]` separadas por vírgula, sem barra no fim | Opcional. Origens do front liberadas no CORS (a resposta expõe `x-request-id`). Vazia ou ausente: nenhuma origem liberada; nunca `*` |
+| `ADMIN_EMAIL`, `ADMIN_SENHA`, `ADMIN_NOME` | e-mail válido, senha com 8 ou mais caracteres, nome | Opcionais (valor vazio vale como ausente). Usadas só por `npm run instalar:administrador`. A senha só com letras e números (no Docker, `$` e `#` mudam a senha sem aviso, como em `POSTGRES_PASSWORD`). Apague a linha `ADMIN_SENHA` do `.env` depois de instalar |
 
 No `.env`, `DATABASE_URL` aponta para `localhost`, para a API e o Prisma rodando na sua máquina. No Docker, o Compose a substitui por uma URL montada com `POSTGRES_*` e o host `postgres`. O Compose monta essa URL com a senha como ela está no `.env`, sem codificar, e `/`, `#` e `?` quebram a URL (o `migrate` sai com erro 1), enquanto o `$` é interpretado pelo próprio Compose e a senha muda sem aviso. Por isso use uma senha só com letras e números, por exemplo `openssl rand -hex 24`. Mantenha `DATABASE_URL` (a do `.env`, usada fora do Docker) e `POSTGRES_*` com os mesmos valores.
 
@@ -53,6 +57,7 @@ No `.env`, `DATABASE_URL` aponta para `localhost`, para a API e o Prisma rodando
 | `npm run format` | Formata com o Prettier |
 | `npm run start:dev` | Sobe em modo desenvolvimento |
 | `npm run start:prod` | Sobe o build de `dist/` |
+| `npm run instalar:administrador` | Compila e cria a conta do Administrador (no Supabase e em `Usuario`). Veja "Instalação do Administrador" |
 | `npx prisma migrate dev --name <nome>` | Cria e aplica uma migration a partir do `schema.prisma` (desenvolvimento) |
 | `npx prisma migrate deploy` | Aplica as migrations pendentes (sem criar nenhuma) |
 | `npx prisma generate` | Gera o client em `src/generated/prisma` |
@@ -69,6 +74,57 @@ No `.env`, `DATABASE_URL` aponta para `localhost`, para a API e o Prisma rodando
 docker compose up -d postgres
 npx prisma migrate deploy
 ```
+
+## E-mail do usuário
+
+O e-mail é gravado sem espaços nas pontas e em minúsculas, e é único sem diferenciar maiúsculas e minúsculas: o índice `Usuario_email_minusculo_key` é sobre `lower("email")` (migration escrita à mão; o Prisma não expressa índice por expressão, por isso o `schema.prisma` não tem `@unique` em `email`). Toda busca por e-mail deve normalizá-lo antes. O Supabase também grava e compara o e-mail em minúsculas.
+
+## Instalação do Administrador
+
+A conta do Administrador não tem rota de cadastro: é criada na instalação.
+
+1. Preencha `ADMIN_EMAIL`, `ADMIN_SENHA` (8 ou mais caracteres) e `ADMIN_NOME` no `.env`, com o banco no ar e as migrations aplicadas.
+2. Rode `npm run instalar:administrador` (ou, no Docker, `docker compose run --rm api node dist/instalacao/instalar-administrador.js`).
+3. Apague a linha `ADMIN_SENHA` do `.env` (a linha inteira, não só o valor).
+
+O comando cria a conta no Supabase (e-mail já confirmado) e a linha em `Usuario` com o mesmo `id` e `administrador = true`. Pode ser rodado de novo: se o Administrador já existe, só confere que o `id` do banco é o da conta no Supabase (precisa só de `ADMIN_EMAIL`) e registra isso. Se a conta existe no Supabase mas não há linha no banco (execução interrompida, ou conta criada por outra pessoa antes), reaproveita a conta **e redefine a senha para `ADMIN_SENHA`**, para que uma senha escolhida por terceiros não valha. Se o e-mail pertencer a um usuário que não é Administrador, ou o `id` do banco não bater com o do Supabase, falha sem alterar nada. O log traz só identificadores.
+
+## Login (`POST /auth/login`)
+
+Recebe `email` e `senha` e devolve a sessão do Supabase como está (`access_token`, `refresh_token`, `expires_in`, `expires_at`, `token_type`). A renovação do token é feita pelo front direto no Supabase.
+
+- A tentativa é **reservada antes** de consultar o Supabase, num único `UPDATE … RETURNING` no banco (a hora é a do banco). Só a reserva que acha a conta livre segue para o Supabase; com a conta bloqueada, a resposta é 429 `MSGE-40` (minutos restantes arredondados para cima), mesmo com a senha certa. Assim, ao longo de um bloqueio, no máximo 5 consultas ao Supabase ficam em andamento por conta, mesmo com requisições paralelas.
+- A 5ª reserva grava o bloqueio de 15 minutos; se o Supabase responder `invalid_credentials`, a resposta já é `MSGE-40`. Login bem-sucedido zera o contador. Bloqueio vencido recomeça a contagem em 1.
+- Só `invalid_credentials` mantém a tentativa contada. Qualquer outro desfecho (429 do Supabase, falha de rede, prazo de 10 s estourado, erro inesperado) devolve a tentativa.
+- E-mail sem conta recebe o mesmo 401 `MSGE-39` e não conta tentativa (não há conta para bloquear). Risco aceito: a resposta mais rápida e o `MSGE-40` só existir para contas existentes permitem distinguir contas.
+- Limite de requisições (429), resposta 5xx, falha de rede ou prazo estourado do Supabase viram 503 (`SERVICO_INDISPONIVEL`). Os demais erros do Supabase (por exemplo `email_not_confirmed`) viram 500.
+- A resposta leva `Cache-Control: no-store`.
+- O login usa a chave secreta e repassa o IP de `req.ip` no cabeçalho `Sb-Forwarded-For`, para o limite por IP do Supabase valer por usuário e não pelo servidor. O cabeçalho do cliente nunca é repassado. Atrás de proxy, `trust proxy` precisa ser definido junto com a hospedagem, senão `req.ip` é o do proxy.
+- Log: `warn` para tentativa inválida e para bloqueio, `log` para login concluído; só `usuarioId`, nunca e-mail nem senha.
+- Ainda não confere o profissional inativo (`MSGE-49`): depende do model `Profissional`, que nasce com o RF-01.
+
+## Autenticação das rotas e perfis
+
+- **Todas as rotas exigem sessão por padrão**: o `AuthGuard` (`src/auth/auth.guard.ts`) é global (`APP_GUARD`). Rota aberta precisa de `@Publico()` (`src/auth/decorators/publico.decorator.ts`); hoje só o `POST /auth/login`. Rotas que não existem respondem 404 sem passar pelo guard.
+- **Token**: `Authorization: Bearer <access_token>` (o esquema vale em qualquer caixa). O `ValidadorToken` valida a assinatura localmente com `jose`, no JWKS do projeto (`<SUPABASE_URL>/auth/v1/.well-known/jwks.json`, derivado da `SUPABASE_URL`, sem variável nova), aceita só `ES256`, exige o emissor `<SUPABASE_URL>/auth/v1`, a audiência `authenticated` e as claims `sub` (UUID) e `exp`. As chaves ficam em cache por 10 min, são recarregadas quando aparece um `kid` desconhecido (no máximo a cada 30 s) e a busca tem prazo de 5 s (valores fixados em `validador-token.service.ts`). Passados os 10 min, o `jose` busca as chaves de novo e **não** reaproveita as antigas se a busca falhar: com o Supabase fora do ar, as requisições autenticadas respondem 503 até ele voltar. A validade do token tem tolerância de 5 s de relógio.
+- **Sessão de 8 horas**: pelo carimbo `amr[method=password].timestamp` do token, que é o instante do login e se mantém quando o token é renovado (conferido no código do Supabase e com o projeto real: o carimbo é o mesmo antes e depois da renovação, e o guard aceita o token renovado). Passadas 8 h do login, o token deixa de valer mesmo que ainda não tenha expirado, e o front precisa pedir novo login. Token sem esse carimbo, com carimbo inválido ou no futuro (acima de 1 min de diferença de relógio) é recusado; se houver mais de um carimbo `password`, vale o mais antigo.
+- **Respostas**: sem token, token malformado, expirado, de outra chave, com `alg` diferente de `ES256`, sem o carimbo do login, com sessão de mais de 8 h ou de usuário que não existe em `Usuario` → `401` `MSGE-48`. Falha ao obter as chaves do Supabase (fora do ar, prazo de 5 s, resposta inválida) → `503` `SERVICO_INDISPONIVEL`, e **não** `401`, para uma falha do Supabase não deslogar todos os usuários. Perfil insuficiente → `403` `MSGE-47` (a checagem de perfil vem depois da de sessão: sem token é sempre `401`).
+- **Perfis**: `@Perfis(Perfil.ADMINISTRADOR)`, `@Perfis(Perfil.PROFISSIONAL)` ou os dois juntos, em controller ou método (`src/auth/decorators/perfis.decorator.ts`); sem `@Perfis`, qualquer usuário autenticado entra. O perfil vem de `Usuario.administrador`: o Administrador tem o perfil `ADMINISTRADOR`; os demais, `PROFISSIONAL`. Uma rota que o item 4.4 libera a ambos leva os dois perfis na lista. `@Perfis` exige ao menos um perfil (não compila vazio), e o do **método substitui** o do controller, não soma. **Cuidado**: controller ou método novo sem `@Perfis` fica aberto a qualquer usuário autenticado, inclusive o Profissional: conferir a coluna do Administrador e a do Profissional no item 4.4 ao criar cada rota. `@Publico()` também vale por herança de classe e não tem como ser desfeito num método.
+- **Usuário autenticado**: o guard grava o `usuarioId` no contexto da requisição (`ContextoRequisicao`, usado pelo registro de operações e pela linha de log) e o usuário completo na requisição; o controller o recebe com `@UsuarioAtual()` e passa o `id` ao service. O service nunca lê o corpo da requisição para saber quem é o usuário.
+- **`GET /auth/eu`**: devolve `id`, `nome`, `email`, `trocaSenhaPendente` e `perfis` do usuário autenticado, para o front montar o painel (a resposta do login só traz a sessão), com `Cache-Control: no-store`. A resposta é montada campo a campo: um campo novo em `UsuarioAutenticado` não vai para a resposta sem ser incluído de propósito.
+- **Sessão depois de sair**: o guard confere a assinatura e o `Usuario`, não consulta o Supabase a cada requisição; um access token já emitido vale até o `exp` (1 h por padrão) mesmo depois de a sessão ser encerrada (risco conhecido e aceito; só o refresh token deixa de funcionar). Reduzir o tempo de vida do token no painel do Supabase diminui essa janela.
+- **Log**: a recusa aparece na linha da requisição (`warn`, 401/403); falha do JWKS gera um `warn` com o nome e o `code` do erro. Nunca se registra o token.
+- **Troca de senha pendente**: com `Usuario.trocaSenhaPendente = true`, o guard recusa qualquer rota com `403` `TROCA_DE_SENHA_PENDENTE`, **antes** da checagem de perfil, exceto as marcadas com `@PermitirComTrocaPendente()` (`GET /auth/eu`, `POST /auth/trocar-senha` e `POST /auth/sair`). O valor vem do banco a cada requisição, então a troca vale na hora. Rota nova liberada nesse estado é exceção: só se for parte da própria troca ou da saída.
+- Ainda não confere o profissional inativo (`MSGE-49`), que depende do model `Profissional`, que nasce com o RF-01.
+
+## Trocar a senha e sair
+
+- **`POST /auth/trocar-senha`** (`204`, qualquer usuário autenticado, mesmo com a troca pendente): corpo `senhaAtual`, `novaSenha`, `confirmacao`. Campos vazios → `400` `MSGE-41`, `42` ou `43`; nova com menos de 8 caracteres → `400` `MSGE-06`. Depois da validação do corpo, a ordem é: senha atual incorreta → `422` `MSGE-44` (nunca `401`, para o front não deslogar); nova igual à atual → `422` `MSGE-45`; confirmação diferente → `400` `MSGE-46`. Só então grava.
+- **Conferência da senha atual**: o Supabase não tem uma operação de verificar senha, então a API faz um `signInWithPassword` com a senha atual (com o `Sb-Forwarded-For` do login) e encerra na hora a sessão que ele abriu. Essa conferência **não** conta no bloqueio de tentativas do login (risco aceito: RA-13).
+- **Gravação**: `auth.admin.updateUserById` com a senha nova (o Supabase guarda o hash) e, só depois, `trocaSenhaPendente = false`. Nessa ordem, uma falha no meio nunca deixa a senha temporária valendo com a pendência já zerada. O inverso pode acontecer: se o Supabase gravar a senha e o banco falhar em seguida, a resposta é `500`, a senha nova já vale e a pendência continua ligada (a API registra um `error` com o `usuarioId`); repetir a mesma requisição dá `422` `MSGE-44` (a senha atual agora é a nova) e a saída é entrar com a senha nova e trocá-la por uma terceira (RA-15). **Efeito observado no Supabase real (27/11/2026; a documentação oficial não diz): `updateUserById` com a senha revoga todas as sessões do usuário, inclusive a de quem trocou.** O refresh token de qualquer sessão (a atual e as outras) passa a responder `refresh_token_not_found`; os access tokens já emitidos continuam valendo até o `exp` (1 h por padrão, RA-08). Por isso a API não chama `signOut` depois da troca, e o front, depois do `204`, deve entrar de novo com `POST /auth/login` e a senha nova (que ele acabou de receber do usuário).
+- **`POST /auth/sair`** (`204`, qualquer usuário autenticado, mesmo com a troca pendente): `auth.admin.signOut(<token da requisição>, 'local')` encerra só a sessão atual. Sessão que o Supabase já não conhece (`session_not_found` ou `user_not_found`) conta como encerrada; qualquer outro erro, inclusive 401 ou 403 de chave inválida, não é mascarado e vira `500`.
+- **Erros do Supabase**: 429, 5xx, falha de rede e prazo de 10 s viram `503` `SERVICO_INDISPONIVEL`; o corpo da troca não é gravado nesses casos. `weak_password` (a política do projeto no Supabase for mais rígida que a nossa) e outros 4xx inesperados viram `500` (RA-14). O prazo de 10 s vale para toda chamada do cliente administrativo (incluída a instalação do Administrador, em que um prazo estourado aparece como `AuthRetryableFetchError`). Clique duplo em "Trocar": se a segunda requisição chegar depois de a primeira concluir, ela recebe `422` `MSGE-44` sobre uma troca que deu certo; o front deve travar o botão enquanto a requisição está em andamento.
+- **Registro de operação sensível**: não grava `RegistroOperacao` (a lista do RNF-11 só tem e-mail e redefinição de senha de profissional). Log `log`: `Senha trocada` e `Saída concluída`, só com `usuarioId`.
 
 ## Transações e registro de operações (RNF-11)
 
@@ -97,7 +153,7 @@ npx prisma migrate deploy
 - **Quem produz o erro**: o service lança `new ErroDeNegocio(Mensagens.MSGE_05)`; o catálogo (`src/common/mensagens/mensagens.ts`) tem as 49 mensagens do Cap. 5, com código, status HTTP e texto exatos, e funções para as que têm variável (`Mensagens.MSGE_40(minutos)`, `Mensagens.MSGE_09(dia, abertura, fechamento)`). O catálogo foi gerado a partir da tabela do Cap. 5 e conferido nela (49 de 49); se o Cap. 5 mudar, gerar de novo e conferir.
 - **Quem formata**: o filtro global `FiltroExcecoes` pega tudo (erros de negócio, do Nest, JSON malformado e falhas inesperadas) e responde no formato único. O texto da resposta vem sempre do catálogo, nunca da exceção original, então nenhum detalhe interno vaza. Falha inesperada vira `500` com `ERRO_INTERNO`; o filtro registra só os `5xx`, com o `requestId` (os `4xx` já saem na linha da requisição). O log de qualquer exceção leva só o nome, o `code` (quando é texto) e as linhas `at …` da pilha, nunca a mensagem, porque ela pode trazer valores dos dados, como e-mail ou token; a mensagem é retirada da pilha antes de as linhas serem filtradas, para que uma mensagem com uma linha parecida com `    at …` também não passe. O status só é aproveitado de `HttpException`: o adaptador do Nest já converte os erros do leitor de corpo e da URL (JSON malformado, corpo acima do limite, charset ou codificação não suportados, percent-encoding inválido) em `HttpException` antes de o filtro rodar. Qualquer outro objeto com `status` ou `statusCode`, como um erro de biblioteca (`jose`, Supabase), vira `500` `ERRO_INTERNO`, para um `401` de fora não se passar por sessão expirada: quem chama a biblioteca precisa traduzir o erro dela para `ErroDeNegocio` ou `HttpException`.
 - **Status por mensagem**: `400` campo inválido, `409` valor repetido, `422` regra de negócio recusada, `401` credenciais (MSGE-39) e sessão (MSGE-48), `403` sem permissão ou acesso inativo (MSGE-47, 49), `429` bloqueio por tentativas (MSGE-40). Nunca `401` para erro que não seja de sessão ou de login, porque o front pode tratar qualquer `401` como sessão perdida. Sem token, token inválido ou expirado: `401` com a MSGE-48.
-- **Códigos técnicos** (a documentação não tem mensagem para esses casos; os textos são provisórios, até o Samuel documentar): `ERRO_INTERNO` (500), `NAO_ENCONTRADO` (404, rota ou recurso), `REQUISICAO_INVALIDA` (400, por exemplo JSON malformado), `CAMPO_INVALIDO` e `CAMPO_NAO_PERMITIDO` (validação).
+- **Códigos técnicos** (a documentação não tem mensagem para esses casos; os textos são provisórios, até o Samuel documentar): `ERRO_INTERNO` (500), `SERVICO_INDISPONIVEL` (503, serviço de autenticação sem resposta, com o mesmo texto do `ERRO_INTERNO`), `TROCA_DE_SENHA_PENDENTE` (403, troca de senha obrigatória ainda não feita), `NAO_ENCONTRADO` (404, rota ou recurso), `REQUISICAO_INVALIDA` (400, por exemplo JSON malformado), `CAMPO_INVALIDO` e `CAMPO_NAO_PERMITIDO` (validação).
 - **Os repositories traduzem os erros do banco** (por exemplo, valor repetido) para `ErroDeNegocio`. Um erro do banco que chegue ao filtro sem tradução é tratado como `500`.
 - **Validação de entrada**: `ValidationPipe` global (`src/common/validacao.ts`) com `whitelist` e `forbidNonWhitelisted` (propriedade desconhecida é erro), `transform` e `stopAtFirstError` (um erro por campo). O DTO aponta para o **código** da mensagem, e o pipe resolve o texto: `@IsNotEmpty({ message: msge('MSGE-01') })`. O `msge` (`src/common/mensagens/mensagens.ts`) só aceita os códigos das 43 mensagens fixas do catálogo: um código com erro de digitação, inexistente ou de mensagem com variável não compila (o editor também completa os códigos). Mensagens com variável (MSGE-09, 10, 11, 34, 35 e 40) não servem para DTO; saem do service, por `ErroDeNegocio`. Se um código inexistente chegar ao pipe por outro caminho, ele sai como `CAMPO_INVALIDO`, e um campo sem condições registradas também. Campos numéricos vindos da query string chegam como texto: use `@Type(() => Number)` no DTO. O corpo JSON é estrito (`"50"` não vira número). Nenhum DTO deixa a mensagem padrão do class-validator, que está em inglês: o pipe a troca por `CAMPO_INVALIDO`.
 - **Configuração da aplicação** em um lugar só: `configurarApp` (`src/common/configurar-app.ts`), usada pelo `main.ts`. O middleware que abre o contexto da requisição (e gera o `requestId`) é montado ali, antes do leitor de corpo; montado pelo módulo, ele rodaria depois, e um JSON malformado sairia sem `requestId` e sem linha de log.
@@ -116,9 +172,12 @@ src/
 ├─ config/                 leitura e validação das variáveis de ambiente (RNF-14)
 ├─ database/               PrismaService e módulo global do banco
 ├─ generated/              client do Prisma (gerado, fora do git)
-├─ common/                 contexto e log da requisição, erros, validação, mensagens e documentação; guards [a criar]
+├─ common/                 contexto e log da requisição, erros, validação, mensagens e documentação
 ├─ registro-operacao/      registro de operações sensíveis (RNF-11)
-└─ <modulo>/               um por área: auth, barbearia, servicos,
+├─ supabase/               cliente do Supabase (contas, senhas e login)
+├─ auth/                   login, guard global, perfis, `GET /auth/eu`; troca de senha e saída [a criar]
+├─ instalacao/             comando que instala o Administrador (fora da API HTTP)
+└─ <modulo>/               um por área: barbearia, servicos,
                            profissionais, clientes, planos-assinatura [a criar]
 ```
 

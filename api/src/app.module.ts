@@ -4,6 +4,7 @@ import { APP_FILTER } from '@nestjs/core';
 import { ClsPluginTransactional } from '@nestjs-cls/transactional';
 import { TransactionalAdapterPrisma } from '@nestjs-cls/transactional-adapter-prisma';
 import { ClsModule } from 'nestjs-cls';
+import { AuthModule } from './auth/auth.module.js';
 import { FiltroExcecoes } from './common/erros/filtro-excecoes.js';
 import { validarVariaveisAmbiente } from './config/env.validation.js';
 import { DatabaseModule } from './database/database.module.js';
@@ -29,6 +30,7 @@ import { RegistroOperacaoModule } from './registro-operacao/registro-operacao.mo
       ],
     }),
     RegistroOperacaoModule,
+    AuthModule,
   ],
   providers: [{ provide: APP_FILTER, useClass: FiltroExcecoes }],
 })

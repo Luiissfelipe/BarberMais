@@ -9,7 +9,7 @@ datasource db {
 
 model Usuario {
   id                  String             @id @db.Uuid
-  email               String             @unique
+  email               String
   nome                String
   administrador       Boolean            @default(false)
   trocaSenhaPendente  Boolean            @default(false)
