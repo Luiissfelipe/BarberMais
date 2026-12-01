@@ -1,32 +1,25 @@
-import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { ApiPropertyOptional } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
 import {
   IsBoolean,
   IsEmail,
   IsNotEmpty,
-  IsNumber,
   IsOptional,
   IsString,
-  Matches,
-  Max,
   MaxLength,
-  Min,
   MinLength,
   ValidateIf,
 } from 'class-validator';
-import { DuasCasasDecimais } from '../../common/duas-casas-decimais.js';
 import { msge } from '../../common/mensagens/mensagens.js';
+import { aparar } from '../../common/texto-dto.js';
 import {
-  COM_CARACTERE_VISIVEL,
-  SEM_CARACTERE_INVISIVEL,
-  aparar,
-  textoObrigatorio,
-} from '../../common/texto-dto.js';
+  ComissaoProfissional,
+  EspecialidadeProfissional,
+  NomeProfissional,
+} from './campos-profissional.decorator.js';
 import type { HorarioAtendimentoDto } from './horario-atendimento.dto.js';
 import { ListaDeHorarios } from './lista-de-horarios.decorator.js';
 
-const COMISSAO_MINIMA = 0;
-const COMISSAO_MAXIMA = 100;
 const SENHA_MINIMA = 8;
 const SENHA_MAXIMA = 64;
 const EMAIL_MAXIMO = 80;
@@ -36,31 +29,13 @@ function semAdministrador(dto: CadastrarProfissionalDto): boolean {
 }
 
 export class CadastrarProfissionalDto {
-  @ApiProperty({ example: 'Carlos Souza', maxLength: 60 })
-  @Matches(SEM_CARACTERE_INVISIVEL)
-  @Matches(COM_CARACTERE_VISIVEL, { message: msge('MSGE-01') })
-  @textoObrigatorio(60, 'MSGE-01')
+  @NomeProfissional()
   nome!: string;
 
-  @ApiProperty({ example: 'Corte masculino', maxLength: 40 })
-  @Matches(SEM_CARACTERE_INVISIVEL)
-  @Matches(COM_CARACTERE_VISIVEL, { message: msge('MSGE-02') })
-  @textoObrigatorio(40, 'MSGE-02')
+  @EspecialidadeProfissional()
   especialidade!: string;
 
-  @ApiProperty({
-    example: 40.5,
-    minimum: COMISSAO_MINIMA,
-    maximum: COMISSAO_MAXIMA,
-    multipleOf: 0.01,
-  })
-  @Max(COMISSAO_MAXIMA, { message: msge('MSGE-03') })
-  @Min(COMISSAO_MINIMA, { message: msge('MSGE-03') })
-  @DuasCasasDecimais({ message: msge('MSGE-03') })
-  @IsNumber(
-    { allowNaN: false, allowInfinity: false },
-    { message: msge('MSGE-03') },
-  )
+  @ComissaoProfissional()
   percentualComissao!: number;
 
   @ApiPropertyOptional({
