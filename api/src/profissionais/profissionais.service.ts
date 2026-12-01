@@ -1,4 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
+import { Transactional } from '@nestjs-cls/transactional';
 import type { UsuarioAutenticado } from '../auth/perfil.js';
 import { BarbeariaService } from '../barbearia/barbearia.service.js';
 import { nomeDoDia, posicaoDoDia } from '../barbearia/dias-semana.js';
@@ -7,6 +8,9 @@ import { ErroDeNegocio } from '../common/erros/erro-de-negocio.js';
 import { Mensagens } from '../common/mensagens/mensagens.js';
 import { MensagensTecnicas } from '../common/mensagens/mensagens-tecnicas.js';
 import { normalizarEmail } from '../common/normalizar-email.js';
+import { StatusCadastro } from '../generated/prisma/enums.js';
+import { Entidade, Operacao, Origem } from '../registro-operacao/operacao.js';
+import { RegistroOperacaoService } from '../registro-operacao/registro-operacao.service.js';
 import {
   ContaJaExiste,
   EmailRecusado,
@@ -16,14 +20,21 @@ import {
 } from '../supabase/supabase-admin.service.js';
 import type { AlterarHorariosDto } from './dto/alterar-horarios.dto.js';
 import type { CadastrarProfissionalDto } from './dto/cadastrar-profissional.dto.js';
+import type { EditarProfissionalDto } from './dto/editar-profissional.dto.js';
 import type { HorarioAtendimentoDto } from './dto/horario-atendimento.dto.js';
+import type { ProfissionalPublicoDto } from './dto/profissional-publico.dto.js';
 import type { ProfissionalDto } from './dto/profissional.dto.js';
 import { ProfissionaisRepository } from './profissionais.repository.js';
 import type {
   DadosDoProfissional,
   NovoHorarioAtendimento,
+  NovosDadosDoProfissional,
   ProfissionalCompleto,
 } from './profissionais.repository.js';
+
+interface EstadoDaTroca {
+  contaPossivelmenteAlterada: boolean;
+}
 
 const SENHA_MAXIMA_EM_BYTES = 72;
 const HORARIO_VALIDO = /^([01]\d|2[0-3]):[0-5]\d$/;
@@ -63,6 +74,7 @@ export class ProfissionaisService {
     private readonly repository: ProfissionaisRepository,
     private readonly barbearia: BarbeariaService,
     private readonly supabase: SupabaseAdminService,
+    private readonly registroOperacao: RegistroOperacaoService,
   ) {}
 
   async cadastrar(
@@ -93,11 +105,203 @@ export class ProfissionaisService {
   }
 
   async consultar(id: string): Promise<ProfissionalDto> {
+    return converterParaDto(await this.obter(id));
+  }
+
+  async alterar(
+    id: string,
+    dto: EditarProfissionalDto,
+  ): Promise<ProfissionalDto> {
+    const atual = await this.obter(id);
+    const email = normalizarEmail(dto.email);
+    if (email === normalizarEmail(atual.usuario.email)) {
+      return this.salvarDados(atual, dto);
+    }
+    if (atual.usuario.administrador) {
+      throw new ErroDeNegocio(MensagensTecnicas.CAMPO_NAO_PERMITIDO);
+    }
+    if (await this.repository.existeEmail(email, atual.usuarioId)) {
+      throw new ErroDeNegocio(Mensagens.MSGE_05);
+    }
+    if (dto.confirmarAlteracaoEmail !== true) {
+      throw new ErroDeNegocio(MensagensTecnicas.CONFIRMACAO_NECESSARIA);
+    }
+    return this.salvarDados(atual, dto, email);
+  }
+
+  inativar(id: string): Promise<ProfissionalDto> {
+    return this.mudarStatus(
+      id,
+      StatusCadastro.INATIVO,
+      'Profissional inativado',
+    );
+  }
+
+  ativar(id: string): Promise<ProfissionalDto> {
+    return this.mudarStatus(id, StatusCadastro.ATIVO, 'Profissional ativado');
+  }
+
+  listarAtivos(): Promise<ProfissionalPublicoDto[]> {
+    return this.repository.listarAtivos();
+  }
+
+  private async obter(id: string): Promise<ProfissionalCompleto> {
     const profissional = await this.repository.buscarPorId(id);
     if (!profissional) {
       throw new ErroDeNegocio(MensagensTecnicas.NAO_ENCONTRADO);
     }
+    return profissional;
+  }
+
+  private async mudarStatus(
+    id: string,
+    status: StatusCadastro,
+    mensagemDoLog: string,
+  ): Promise<ProfissionalDto> {
+    const atual = await this.obter(id);
+    if (atual.status === status) {
+      return converterParaDto(atual);
+    }
+    const profissional = await this.repository.alterarStatus(id, status);
+    this.logger.log(mensagemDoLog, { profissionalId: profissional.id });
     return converterParaDto(profissional);
+  }
+
+  private async salvarDados(
+    atual: ProfissionalCompleto,
+    dto: NovosDadosDoProfissional,
+    novoEmail?: string,
+  ): Promise<ProfissionalDto> {
+    const dados = {
+      nome: dto.nome,
+      especialidade: dto.especialidade,
+      percentualComissao: dto.percentualComissao,
+    };
+    const profissional = novoEmail
+      ? await this.gravarComTrocaDeEmail(atual, dados, novoEmail)
+      : await this.repository.atualizarDados(
+          atual.id,
+          dados,
+          atual.usuario.administrador ? {} : { nome: dto.nome },
+        );
+    this.logger.log('Profissional alterado', {
+      profissionalId: profissional.id,
+      emailAlterado: novoEmail !== undefined,
+    });
+    return converterParaDto(profissional);
+  }
+
+  private async gravarComTrocaDeEmail(
+    atual: ProfissionalCompleto,
+    dados: NovosDadosDoProfissional,
+    novoEmail: string,
+  ): Promise<ProfissionalCompleto> {
+    const estado: EstadoDaTroca = { contaPossivelmenteAlterada: false };
+    try {
+      return await this.gravarTrocaDeEmail(atual, dados, novoEmail, estado);
+    } catch (erro) {
+      if (estado.contaPossivelmenteAlterada) {
+        this.logger.warn('Troca de e-mail não concluída depois do Supabase', {
+          profissionalId: atual.id,
+        });
+        await this.desfazerTrocaNoSupabase(atual.usuarioId, novoEmail);
+      }
+      throw erro;
+    }
+  }
+
+  @Transactional()
+  private async gravarTrocaDeEmail(
+    atual: ProfissionalCompleto,
+    dados: NovosDadosDoProfissional,
+    novoEmail: string,
+    estado: EstadoDaTroca,
+  ): Promise<ProfissionalCompleto> {
+    const emailVigente = await this.repository.travarEmailDoUsuario(
+      atual.usuarioId,
+    );
+    if (emailVigente === novoEmail) {
+      return this.repository.atualizarDados(atual.id, dados, {
+        nome: dados.nome,
+      });
+    }
+    const profissional = await this.repository.atualizarDados(atual.id, dados, {
+      nome: dados.nome,
+      email: novoEmail,
+    });
+    await this.registroOperacao.registrar({
+      origem: Origem.Usuario,
+      operacao: Operacao.AlteracaoEmailProfissional,
+      entidade: Entidade.Profissional,
+      idItem: atual.id,
+    });
+    try {
+      await this.supabase.alterarEmail(atual.usuarioId, novoEmail);
+    } catch (erro) {
+      throw this.traduzirFalhaDaTroca(erro, estado);
+    }
+    estado.contaPossivelmenteAlterada = true;
+    this.logger.debug('Troca de e-mail aplicada no Supabase', {
+      profissionalId: atual.id,
+    });
+    return profissional;
+  }
+
+  private traduzirFalhaDaTroca(erro: unknown, estado: EstadoDaTroca): unknown {
+    if (erro instanceof ContaJaExiste) {
+      return new ErroDeNegocio(Mensagens.MSGE_05);
+    }
+    if (erro instanceof EmailRecusado) {
+      return new ErroDeNegocio(Mensagens.MSGE_04);
+    }
+    if (erro instanceof SupabaseIndisponivel && erro.status === 429) {
+      return new ErroDeNegocio(MensagensTecnicas.SERVICO_INDISPONIVEL);
+    }
+    estado.contaPossivelmenteAlterada = true;
+    if (erro instanceof SupabaseIndisponivel) {
+      return new ErroDeNegocio(MensagensTecnicas.SERVICO_INDISPONIVEL);
+    }
+    return erro;
+  }
+
+  private async desfazerTrocaNoSupabase(
+    usuarioId: string,
+    novoEmail: string,
+  ): Promise<void> {
+    try {
+      const emailNoBanco =
+        await this.repository.buscarEmailDoUsuario(usuarioId);
+      if (emailNoBanco === novoEmail) {
+        this.logger.error(
+          'Resultado da troca de e-mail incerto: o banco gravou e a conta foi mantida',
+          { usuarioId },
+        );
+        return;
+      }
+      const idComNovoEmail = await this.supabase.buscarIdPorEmail(novoEmail);
+      if (idComNovoEmail !== usuarioId) {
+        this.logger.debug('O Supabase não aplicou a troca de e-mail', {
+          usuarioId,
+        });
+        return;
+      }
+      if (emailNoBanco === null) {
+        throw new Error('Usuário sem e-mail no banco');
+      }
+      await this.supabase.alterarEmail(usuarioId, emailNoBanco);
+      this.logger.warn(
+        'Troca de e-mail desfeita no Supabase: o banco não gravou',
+        { usuarioId },
+      );
+    } catch (erro) {
+      this.logger.error(
+        'E-mail da conta do Supabase pode estar diferente do banco e não foi corrigido',
+        {
+          usuarioId,
+          erro: erro instanceof Error ? erro.name : 'desconhecido',
+        },
+      );
+    }
   }
 
   async alterarHorarios(

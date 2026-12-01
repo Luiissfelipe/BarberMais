@@ -18,6 +18,11 @@ export const MensagensTecnicas = {
     status: 403,
     texto: 'Troque a senha para continuar.',
   },
+  CONFIRMACAO_NECESSARIA: {
+    codigo: 'CONFIRMACAO_NECESSARIA',
+    status: 409,
+    texto: 'Este e-mail é usado no login do profissional. Deseja alterá-lo?',
+  },
   NAO_ENCONTRADO: {
     codigo: 'NAO_ENCONTRADO',
     status: 404,

@@ -188,6 +188,29 @@ export class SupabaseAdminService {
     return data.user.id;
   }
 
+  async alterarEmail(id: string, email: string): Promise<void> {
+    const dono = await this.buscarIdPorEmail(email);
+    if (dono !== null && dono !== id) {
+      throw new ContaJaExiste();
+    }
+    const { error } = await this.cliente.auth.admin.updateUserById(id, {
+      email,
+      email_confirm: true,
+    });
+    if (error) {
+      if (error.code === 'email_exists') {
+        throw new ContaJaExiste();
+      }
+      if (
+        error.code === 'email_address_invalid' ||
+        error.code === 'validation_failed'
+      ) {
+        throw new EmailRecusado();
+      }
+      throw this.traduzirFalha(error);
+    }
+  }
+
   async apagarConta(id: string): Promise<void> {
     const { error } = await this.cliente.auth.admin.deleteUser(id);
     if (error && error.code !== 'user_not_found') {
@@ -214,7 +237,7 @@ export class SupabaseAdminService {
         perPage: POR_PAGINA,
       });
       if (error) {
-        throw error;
+        throw this.traduzirFalha(error);
       }
       const usuario = data.users.find(
         (u) => u.email && normalizarEmail(u.email) === emailNormalizado,

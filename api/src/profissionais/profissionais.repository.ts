@@ -5,10 +5,11 @@ import { Mensagens } from '../common/mensagens/mensagens.js';
 import { normalizarEmail } from '../common/normalizar-email.js';
 import type { TransacaoHost } from '../database/transacao-host.js';
 import { Prisma } from '../generated/prisma/client.js';
+import { StatusCadastro } from '../generated/prisma/enums.js';
 import type { DiaSemana } from '../generated/prisma/enums.js';
 
 const COMPLETO = {
-  usuario: { select: { email: true } },
+  usuario: { select: { email: true, administrador: true } },
   horarios: { orderBy: { diaSemana: 'asc' } },
 } satisfies Prisma.ProfissionalInclude;
 
@@ -29,6 +30,18 @@ export interface DadosDoProfissional {
   especialidade: string;
   percentualComissao: number;
   horarios: NovoHorarioAtendimento[];
+}
+
+export interface NovosDadosDoProfissional {
+  nome: string;
+  especialidade: string;
+  percentualComissao: number;
+}
+
+export interface ProfissionalPublico {
+  id: string;
+  nome: string;
+  especialidade: string;
 }
 
 export interface ContaNova {
@@ -81,12 +94,70 @@ export class ProfissionaisRepository {
     );
   }
 
-  async existeEmail(email: string): Promise<boolean> {
+  atualizarDados(
+    id: string,
+    dados: NovosDadosDoProfissional,
+    usuario: { email?: string; nome?: string },
+  ): Promise<ProfissionalCompleto> {
+    return this.traduzirDuplicidade(
+      this.txHost.withTransaction(async () => {
+        await this.txHost.tx.$queryRaw`
+          SELECT 1 FROM "Usuario"
+          WHERE "id" = (SELECT "usuarioId" FROM "Profissional" WHERE "id" = ${id}::uuid)
+          FOR NO KEY UPDATE
+        `;
+        return this.txHost.tx.profissional.update({
+          where: { id },
+          data: { ...dados, usuario: { update: usuario } },
+          include: COMPLETO,
+        });
+      }),
+    );
+  }
+
+  alterarStatus(
+    id: string,
+    status: StatusCadastro,
+  ): Promise<ProfissionalCompleto> {
+    return this.txHost.tx.profissional.update({
+      where: { id },
+      data: { status },
+      include: COMPLETO,
+    });
+  }
+
+  listarAtivos(): Promise<ProfissionalPublico[]> {
+    return this.txHost.tx.profissional.findMany({
+      where: { status: StatusCadastro.ATIVO },
+      select: { id: true, nome: true, especialidade: true },
+      orderBy: { codigo: 'asc' },
+    });
+  }
+
+  async existeEmail(email: string, exceto?: string): Promise<boolean> {
     const usuario = await this.txHost.tx.usuario.findFirst({
-      where: { email: normalizarEmail(email) },
+      where: {
+        email: normalizarEmail(email),
+        ...(exceto ? { id: { not: exceto } } : {}),
+      },
       select: { id: true },
     });
     return usuario !== null;
+  }
+
+  async travarEmailDoUsuario(id: string): Promise<string | null> {
+    const linhas = await this.txHost.tx.$queryRaw<{ email: string }[]>`
+      SELECT "email" FROM "Usuario" WHERE "id" = ${id}::uuid FOR NO KEY UPDATE
+    `;
+    return linhas[0]?.email ?? null;
+  }
+
+  async buscarEmailDoUsuario(id: string): Promise<string | null> {
+    const usuario = await this.txHost.tx.usuario.findUnique({
+      where: { id },
+      select: { email: true },
+    });
+    return usuario?.email ?? null;
   }
 
   async existeUsuario(id: string): Promise<boolean> {

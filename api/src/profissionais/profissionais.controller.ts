@@ -5,12 +5,14 @@ import {
   Header,
   Param,
   ParseUUIDPipe,
+  Patch,
   Post,
   Put,
   Query,
 } from '@nestjs/common';
 import {
   ApiBearerAuth,
+  ApiConflictResponse,
   ApiCreatedResponse,
   ApiOkResponse,
   ApiOperation,
@@ -18,6 +20,7 @@ import {
   ApiTags,
 } from '@nestjs/swagger';
 import { Perfis } from '../auth/decorators/perfis.decorator.js';
+import { Publico } from '../auth/decorators/publico.decorator.js';
 import { UsuarioAtual } from '../auth/decorators/usuario-atual.decorator.js';
 import { Perfil } from '../auth/perfil.js';
 import type { UsuarioAutenticado } from '../auth/perfil.js';
@@ -25,28 +28,32 @@ import { ApiErros } from '../common/erros/api-erros.js';
 import { RespostaErroDto } from '../common/erros/resposta-erro.dto.js';
 import { AlterarHorariosDto } from './dto/alterar-horarios.dto.js';
 import { CadastrarProfissionalDto } from './dto/cadastrar-profissional.dto.js';
+import { EditarProfissionalDto } from './dto/editar-profissional.dto.js';
 import { PesquisarProfissionaisDto } from './dto/pesquisar-profissionais.dto.js';
+import { ProfissionalPublicoDto } from './dto/profissional-publico.dto.js';
 import { ProfissionalDto } from './dto/profissional.dto.js';
 import { ProfissionaisService } from './profissionais.service.js';
 
+const INDISPONIVEL = {
+  description: 'Serviço de autenticação indisponível (SERVICO_INDISPONIVEL)',
+  type: RespostaErroDto,
+};
+
 @ApiTags('profissionais')
 @ApiErros()
-@ApiBearerAuth()
 @Controller('profissionais')
 export class ProfissionaisController {
   constructor(private readonly service: ProfissionaisService) {}
 
   @Post()
   @Perfis(Perfil.ADMINISTRADOR)
+  @ApiBearerAuth()
   @ApiOperation({
     summary:
       'Cadastrar profissional com conta de acesso e horários de atendimento (Administrador)',
   })
   @ApiCreatedResponse({ type: ProfissionalDto })
-  @ApiServiceUnavailableResponse({
-    description: 'Serviço de autenticação indisponível (SERVICO_INDISPONIVEL)',
-    type: RespostaErroDto,
-  })
+  @ApiServiceUnavailableResponse(INDISPONIVEL)
   cadastrar(
     @Body() dto: CadastrarProfissionalDto,
     @UsuarioAtual() usuario: UsuarioAutenticado,
@@ -54,23 +61,19 @@ export class ProfissionaisController {
     return this.service.cadastrar(dto, usuario);
   }
 
-  @Put(':id/horarios')
-  @Perfis(Perfil.ADMINISTRADOR)
-  @ApiOperation({
-    summary:
-      'Substituir os horários de atendimento de um profissional (Administrador)',
-  })
-  @ApiOkResponse({ type: ProfissionalDto })
-  alterarHorarios(
-    @Param('id', ParseUUIDPipe) id: string,
-    @Body() dto: AlterarHorariosDto,
-  ): Promise<ProfissionalDto> {
-    return this.service.alterarHorarios(id, dto);
+  @Publico()
+  @Get('ativos')
+  @Header('Cache-Control', 'no-store')
+  @ApiOperation({ summary: 'Profissionais ativos para o site (sem login)' })
+  @ApiOkResponse({ type: [ProfissionalPublicoDto] })
+  listarAtivos(): Promise<ProfissionalPublicoDto[]> {
+    return this.service.listarAtivos();
   }
 
   @Get()
   @Header('Cache-Control', 'no-store')
   @Perfis(Perfil.ADMINISTRADOR, Perfil.PROFISSIONAL)
+  @ApiBearerAuth()
   @ApiOperation({
     summary:
       'Listar e pesquisar profissionais por código ou nome (Administrador e Profissional)',
@@ -85,11 +88,66 @@ export class ProfissionaisController {
   @Get(':id')
   @Header('Cache-Control', 'no-store')
   @Perfis(Perfil.ADMINISTRADOR, Perfil.PROFISSIONAL)
+  @ApiBearerAuth()
   @ApiOperation({
     summary: 'Consultar um profissional (Administrador e Profissional)',
   })
   @ApiOkResponse({ type: ProfissionalDto })
   consultar(@Param('id', ParseUUIDPipe) id: string): Promise<ProfissionalDto> {
     return this.service.consultar(id);
+  }
+
+  @Put(':id')
+  @Perfis(Perfil.ADMINISTRADOR)
+  @ApiBearerAuth()
+  @ApiOperation({
+    summary:
+      'Alterar nome, especialidade, comissão e e-mail de acesso (Administrador)',
+  })
+  @ApiOkResponse({ type: ProfissionalDto })
+  @ApiConflictResponse({
+    description:
+      'E-mail já usado (MSGE-05) ou troca de e-mail sem confirmação (CONFIRMACAO_NECESSARIA, texto da MSGC-04)',
+    type: RespostaErroDto,
+  })
+  @ApiServiceUnavailableResponse(INDISPONIVEL)
+  alterar(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: EditarProfissionalDto,
+  ): Promise<ProfissionalDto> {
+    return this.service.alterar(id, dto);
+  }
+
+  @Put(':id/horarios')
+  @Perfis(Perfil.ADMINISTRADOR)
+  @ApiBearerAuth()
+  @ApiOperation({
+    summary:
+      'Substituir os horários de atendimento de um profissional (Administrador)',
+  })
+  @ApiOkResponse({ type: ProfissionalDto })
+  alterarHorarios(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: AlterarHorariosDto,
+  ): Promise<ProfissionalDto> {
+    return this.service.alterarHorarios(id, dto);
+  }
+
+  @Patch(':id/inativar')
+  @Perfis(Perfil.ADMINISTRADOR)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Inativar o profissional (Administrador)' })
+  @ApiOkResponse({ type: ProfissionalDto })
+  inativar(@Param('id', ParseUUIDPipe) id: string): Promise<ProfissionalDto> {
+    return this.service.inativar(id);
+  }
+
+  @Patch(':id/ativar')
+  @Perfis(Perfil.ADMINISTRADOR)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Ativar o profissional (Administrador)' })
+  @ApiOkResponse({ type: ProfissionalDto })
+  ativar(@Param('id', ParseUUIDPipe) id: string): Promise<ProfissionalDto> {
+    return this.service.ativar(id);
   }
 }
