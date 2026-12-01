@@ -1,5 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { Transactional } from '@nestjs-cls/transactional';
+import { ehDataReal, hojeEmBrasilia } from '../common/data-civil.js';
 import { ErroDeNegocio } from '../common/erros/erro-de-negocio.js';
 import { Mensagens } from '../common/mensagens/mensagens.js';
 import { MensagensTecnicas } from '../common/mensagens/mensagens-tecnicas.js';
@@ -10,6 +11,10 @@ import { RegistroOperacaoService } from '../registro-operacao/registro-operacao.
 import { ClientesRepository } from './clientes.repository.js';
 import type { ClienteDto } from './dto/cliente.dto.js';
 import type { DadosClienteDto } from './dto/dados-cliente.dto.js';
+import type { ExcluirClienteDto } from './dto/excluir-cliente.dto.js';
+
+const NOME_ANONIMIZADO = 'Cliente anonimizado';
+const PREFIXO_TELEFONE_ANONIMIZADO = 'anon-';
 
 function converterParaDto(cliente: Cliente): ClienteDto {
   return {
@@ -78,6 +83,17 @@ export class ClientesService {
     );
   }
 
+  async excluir(id: string, dto: ExcluirClienteDto): Promise<void> {
+    if (
+      !ehDataReal(dto.dataSolicitacao) ||
+      dto.dataSolicitacao > hojeEmBrasilia()
+    ) {
+      throw new ErroDeNegocio(Mensagens.MSGE_16);
+    }
+    await this.gravarExclusao(id, dto.dataSolicitacao);
+    this.logger.log('Cliente excluído', { clienteId: id });
+  }
+
   async pesquisar(busca: string | undefined): Promise<ClienteDto[]> {
     const clientes = await this.repository.pesquisar(busca);
     return clientes.map(converterParaDto);
@@ -128,6 +144,28 @@ export class ClientesService {
       valorAnterior: de,
     });
     return { cliente: await this.obter(id), alterado: true };
+  }
+
+  @Transactional()
+  private async gravarExclusao(
+    id: string,
+    dataSolicitacao: string,
+  ): Promise<void> {
+    const atual = await this.obter(id);
+    const anonimizado = await this.repository.anonimizar(id, {
+      nome: NOME_ANONIMIZADO,
+      telefone: `${PREFIXO_TELEFONE_ANONIMIZADO}${atual.codigo}`,
+      dataSolicitacao,
+    });
+    if (!anonimizado) {
+      throw new ErroDeNegocio(MensagensTecnicas.NAO_ENCONTRADO);
+    }
+    await this.registroOperacao.registrar({
+      origem: Origem.Usuario,
+      operacao: Operacao.ExclusaoCliente,
+      entidade: Entidade.Cliente,
+      idItem: id,
+    });
   }
 
   private async obter(id: string): Promise<Cliente> {

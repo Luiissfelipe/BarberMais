@@ -14,6 +14,10 @@ export interface DadosDoCliente {
   telefone: string;
 }
 
+export interface DadosDaAnonimizacao extends DadosDoCliente {
+  dataSolicitacao: string;
+}
+
 const SO_TELEFONE = /^[\d\s()-]+$/;
 const MINIMO_DIGITOS_TELEFONE = 3;
 
@@ -44,6 +48,19 @@ export class ClientesRepository {
     const { count } = await this.txHost.tx.cliente.updateMany({
       where: { id, anonimizado: false, status: de },
       data: { status: para },
+    });
+    return count === 1;
+  }
+
+  async anonimizar(id: string, dados: DadosDaAnonimizacao): Promise<boolean> {
+    const { count } = await this.txHost.tx.cliente.updateMany({
+      where: { id, anonimizado: false },
+      data: {
+        nome: dados.nome,
+        telefone: dados.telefone,
+        anonimizado: true,
+        dataSolicitacaoExclusao: new Date(`${dados.dataSolicitacao}T00:00:00Z`),
+      },
     });
     return count === 1;
   }

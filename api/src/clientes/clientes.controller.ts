@@ -2,6 +2,7 @@ import {
   Body,
   Controller,
   Get,
+  HttpCode,
   Param,
   ParseUUIDPipe,
   Patch,
@@ -12,6 +13,7 @@ import {
 import {
   ApiBearerAuth,
   ApiCreatedResponse,
+  ApiNoContentResponse,
   ApiOkResponse,
   ApiOperation,
   ApiTags,
@@ -22,6 +24,7 @@ import { ApiErros } from '../common/erros/api-erros.js';
 import { ClientesService } from './clientes.service.js';
 import { ClienteDto } from './dto/cliente.dto.js';
 import { DadosClienteDto } from './dto/dados-cliente.dto.js';
+import { ExcluirClienteDto } from './dto/excluir-cliente.dto.js';
 import { PesquisarClientesDto } from './dto/pesquisar-clientes.dto.js';
 
 @ApiTags('clientes')
@@ -96,5 +99,21 @@ export class ClientesController {
   @ApiOkResponse({ type: ClienteDto })
   liberar(@Param('id', ParseUUIDPipe) id: string): Promise<ClienteDto> {
     return this.service.liberar(id);
+  }
+
+  @Post(':id/excluir')
+  @HttpCode(204)
+  @Perfis(Perfil.ADMINISTRADOR)
+  @ApiOperation({
+    summary: 'Excluir e anonimizar o cliente (Administrador)',
+    description:
+      'Irreversível: nome e telefone são anonimizados e a data da solicitação do titular é gravada. O cliente deixa de aparecer em todas as consultas.',
+  })
+  @ApiNoContentResponse({ description: 'Cliente anonimizado' })
+  excluir(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: ExcluirClienteDto,
+  ): Promise<void> {
+    return this.service.excluir(id, dto);
   }
 }
