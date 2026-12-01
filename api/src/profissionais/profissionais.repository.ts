@@ -104,6 +104,30 @@ export class ProfissionaisRepository {
     });
   }
 
+  substituirHorarios(
+    id: string,
+    horarios: NovoHorarioAtendimento[],
+  ): Promise<ProfissionalCompleto | null> {
+    return this.txHost.withTransaction(async () => {
+      const travado = await this.txHost.tx.$queryRaw<{ id: string }[]>`
+        SELECT "id" FROM "Profissional" WHERE "id" = ${id}::uuid FOR NO KEY UPDATE
+      `;
+      if (travado.length === 0) {
+        return null;
+      }
+      await this.txHost.tx.horarioAtendimento.deleteMany({
+        where: { profissionalId: id },
+      });
+      await this.txHost.tx.horarioAtendimento.createMany({
+        data: horarios.map((horario) => ({ ...horario, profissionalId: id })),
+      });
+      return this.txHost.tx.profissional.findUniqueOrThrow({
+        where: { id },
+        include: COMPLETO,
+      });
+    });
+  }
+
   async pesquisar(busca: string | undefined): Promise<ProfissionalCompleto[]> {
     if (!busca) {
       return this.txHost.tx.profissional.findMany({

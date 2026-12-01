@@ -6,6 +6,7 @@ import {
   Param,
   ParseUUIDPipe,
   Post,
+  Put,
   Query,
 } from '@nestjs/common';
 import {
@@ -22,6 +23,7 @@ import { Perfil } from '../auth/perfil.js';
 import type { UsuarioAutenticado } from '../auth/perfil.js';
 import { ApiErros } from '../common/erros/api-erros.js';
 import { RespostaErroDto } from '../common/erros/resposta-erro.dto.js';
+import { AlterarHorariosDto } from './dto/alterar-horarios.dto.js';
 import { CadastrarProfissionalDto } from './dto/cadastrar-profissional.dto.js';
 import { PesquisarProfissionaisDto } from './dto/pesquisar-profissionais.dto.js';
 import { ProfissionalDto } from './dto/profissional.dto.js';
@@ -50,6 +52,20 @@ export class ProfissionaisController {
     @UsuarioAtual() usuario: UsuarioAutenticado,
   ): Promise<ProfissionalDto> {
     return this.service.cadastrar(dto, usuario);
+  }
+
+  @Put(':id/horarios')
+  @Perfis(Perfil.ADMINISTRADOR)
+  @ApiOperation({
+    summary:
+      'Substituir os horários de atendimento de um profissional (Administrador)',
+  })
+  @ApiOkResponse({ type: ProfissionalDto })
+  alterarHorarios(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: AlterarHorariosDto,
+  ): Promise<ProfissionalDto> {
+    return this.service.alterarHorarios(id, dto);
   }
 
   @Get()

@@ -14,6 +14,7 @@ import {
   SupabaseAdminService,
   SupabaseIndisponivel,
 } from '../supabase/supabase-admin.service.js';
+import type { AlterarHorariosDto } from './dto/alterar-horarios.dto.js';
 import type { CadastrarProfissionalDto } from './dto/cadastrar-profissional.dto.js';
 import type { HorarioAtendimentoDto } from './dto/horario-atendimento.dto.js';
 import type { ProfissionalDto } from './dto/profissional.dto.js';
@@ -96,6 +97,22 @@ export class ProfissionaisService {
     if (!profissional) {
       throw new ErroDeNegocio(MensagensTecnicas.NAO_ENCONTRADO);
     }
+    return converterParaDto(profissional);
+  }
+
+  async alterarHorarios(
+    id: string,
+    dto: AlterarHorariosDto,
+  ): Promise<ProfissionalDto> {
+    const { horarios: funcionamento } = await this.barbearia.consultar();
+    const horarios = this.validarHorarios(dto.horarios, funcionamento);
+    const profissional = await this.repository.substituirHorarios(id, horarios);
+    if (!profissional) {
+      throw new ErroDeNegocio(MensagensTecnicas.NAO_ENCONTRADO);
+    }
+    this.logger.log('Horários de atendimento alterados', {
+      profissionalId: profissional.id,
+    });
     return converterParaDto(profissional);
   }
 
