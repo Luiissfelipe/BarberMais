@@ -6,5 +6,6 @@ import { BarbeariaService } from './barbearia.service.js';
 @Module({
   controllers: [BarbeariaController],
   providers: [BarbeariaService, BarbeariaRepository],
+  exports: [BarbeariaService],
 })
 export class BarbeariaModule {}
