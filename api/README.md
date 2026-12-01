@@ -135,6 +135,17 @@ Recebe `email` e `senha` e devolve a sessão do Supabase como está (`access_tok
 - **Validação dos horários** (service, na ordem da semana): dia aberto sem abertura ou fechamento, ou fora de `HH:MM` em intervalos de 15 minutos → `400` `MSGE-34`; fechamento igual ou anterior à abertura → `400` `MSGE-35`; nenhum dia aberto → `400` `MSGE-36`. O nome do dia na mensagem vem escrito como no protótipo (`Segunda-feira`, `Sábado`). Dia fechado ignora abertura e fechamento enviados (texto ou `null`) e grava `null`. Dia ausente ou repetido, item que não seja objeto ou `diaSemana` desconhecido → `CAMPO_INVALIDO`; o service também confere os sete dias distintos, sem depender do DTO. Sem trava de `CHECK` ou de `DELETE` no banco (RA-17).
 - **Sem `RegistroOperacao`**: o RNF-11 não lista a alteração dos dados da barbearia. Log `log`: `Dados da barbearia alterados`, só com o `barbeariaId`.
 
+## Serviços (`/servicos`)
+
+- **Rotas**: `POST /servicos` (só Administrador; Profissional recebe `403` `MSGE-47`), `GET /servicos?busca=` e `GET /servicos/:id` (Administrador e Profissional). Edição, inativação e ativação e a lista pública dos ativos vêm na tarefa seguinte. As mensagens de sucesso (MSGS-12 a 15) ficam no front.
+- **Resposta** (`ServicoDto`): `id` (UUID, para a rota de detalhe), `codigo` (inteiro sequencial, só para exibição e pesquisa), `nome`, `duracaoMin`, `preco` (número, duas casas) e `status` (`ATIVO` ou `INATIVO`; todo serviço novo nasce `ATIVO`). `POST` responde `201`.
+- **Código sequencial**: coluna `GENERATED ALWAYS AS IDENTITY` (o Prisma gera `SERIAL` para `autoincrement()`, então a migration foi escrita à mão e o Prisma não acusa drift). A identity do PostgreSQL não volta atrás: uma inserção que falha (por exemplo, a perdedora de uma corrida pelo mesmo nome) deixa um buraco na sequência. O service checa o nome antes de gravar, então um nome repetido comum não gasta código.
+- **Nome único sem caixa e sem acento**: índice único em `lower("unaccent_imutavel"("nome"))`. A migration cria a extensão `unaccent` do PostgreSQL (vem no contrib da imagem oficial e é "trusted": o dono do banco pode criá-la) e a função `"unaccent_imutavel"`, que fixa o dicionário para poder ser usada em índice. A extensão fica no schema `public` (se ela já existir em outro schema, como em algumas hospedagens, a migration falha na hora). Depois de atualizar o PostgreSQL ou a imagem do banco, rode `REINDEX INDEX "Servico_nome_normalizado_key";`, porque o índice depende do arquivo de regras do `unaccent`. O índice decide corridas entre requisições simultâneas; o repository traduz a violação para `409` `MSGE-22`. Espaços nas pontas são aparados; espaços no meio contam como parte do nome.
+- **Validação** (`400`, um item por campo): nome em branco (`MSGE-19`); duração que não seja número inteiro múltiplo de 15 entre 15 e 480, ausente ou em texto (`MSGE-20`); preço ausente, em texto, menor que 0,01, acima de 999.999,99 ou com mais de duas casas (`MSGE-21`). Nome com mais de 60 caracteres ou com caractere de controle vai para `CAMPO_INVALIDO`, porque a documentação não tem mensagem para eles. Duração e preço precisam vir como número no JSON. Campo desconhecido (`codigo`, `status`, `id`) → `CAMPO_NAO_PERMITIDO`.
+- **Pesquisa** (`busca`, até 60 caracteres, opcional): sem termo lista todos, ordenados por código. Com termo, devolve os serviços cujo nome contém o texto, sem diferenciar maiúsculas, minúsculas e acentos, e, se o termo for só dígitos, também o serviço com aquele código. `%` e `_` valem como texto. Sem resultado, `200` com lista vazia (a MSGE-23 é exibida pelo front).
+- **`GET /servicos/:id`**: `id` que não é UUID → `400`; UUID sem serviço → `404` `NAO_ENCONTRADO`.
+- **Sem `RegistroOperacao`**: o RNF-11 não lista o RF-03. Log `log`: `Serviço cadastrado`, só com `servicoId` e `codigo`.
+
 ## Transações e registro de operações (RNF-11)
 
 - As transações usam `nestjs-cls` com o adaptador do Prisma. O service abre a transação com `@Transactional()` e os repositories usam o `TransactionHost` (`txHost.tx`) em vez do `PrismaService`; no construtor, `@Inject(TransactionHost) private readonly txHost: TransacaoHost`, com o tipo `TransacaoHost` de `src/database/transacao-host.ts` (o `@Inject` é necessário porque o tipo é um alias): assim tudo que o service grava, inclusive o registro da operação, entra na mesma transação. Se o método lançar um erro, tudo é desfeito. Nunca use `prisma.$transaction` direto.
@@ -187,9 +198,10 @@ src/
 ├─ supabase/               cliente do Supabase (contas, senhas e login)
 ├─ auth/                   login, guard global, perfis, `GET /auth/eu`; troca de senha e saída
 ├─ barbearia/              endereço e horário de funcionamento (`/barbearia`)
+├─ servicos/               cadastro, listagem e pesquisa de serviços (`/servicos`)
 ├─ instalacao/             comando que instala o Administrador (fora da API HTTP)
-└─ <modulo>/               um por área: servicos,
-                           profissionais, clientes, planos-assinatura [a criar]
+└─ <modulo>/               um por área: profissionais, clientes,
+                           planos-assinatura [a criar]
 ```
 
 ## Camadas (RNF-13)

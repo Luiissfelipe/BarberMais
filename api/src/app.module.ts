@@ -11,6 +11,7 @@ import { validarVariaveisAmbiente } from './config/env.validation.js';
 import { DatabaseModule } from './database/database.module.js';
 import { PrismaService } from './database/prisma.service.js';
 import { RegistroOperacaoModule } from './registro-operacao/registro-operacao.module.js';
+import { ServicosModule } from './servicos/servicos.module.js';
 
 @Module({
   imports: [
@@ -33,6 +34,7 @@ import { RegistroOperacaoModule } from './registro-operacao/registro-operacao.mo
     RegistroOperacaoModule,
     AuthModule,
     BarbeariaModule,
+    ServicosModule,
   ],
   providers: [{ provide: APP_FILTER, useClass: FiltroExcecoes }],
 })
