@@ -16,6 +16,7 @@ model Usuario {
   tentativasInvalidas Int                @default(0)
   bloqueadoAte        DateTime?          @db.Timestamptz
   registrosOperacao   RegistroOperacao[]
+  profissional        Profissional?
 }
 
 enum DiaSemana {
@@ -64,6 +65,31 @@ model Servico {
   duracaoMin Int
   preco      Decimal        @db.Decimal(8, 2)
   status     StatusCadastro @default(ATIVO)
+}
+
+model Profissional {
+  id                 String               @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  codigo             Int                  @unique @default(autoincrement())
+  nome               String               @db.VarChar(60)
+  especialidade      String               @db.VarChar(40)
+  percentualComissao Decimal              @db.Decimal(5, 2)
+  status             StatusCadastro       @default(ATIVO)
+  usuarioId          String               @unique @db.Uuid
+  usuario            Usuario              @relation(fields: [usuarioId], references: [id], onDelete: Restrict)
+  horarios           HorarioAtendimento[]
+}
+
+model HorarioAtendimento {
+  id             String       @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  profissionalId String       @db.Uuid
+  diaSemana      DiaSemana
+  inicio         String       @db.VarChar(5)
+  fim            String       @db.VarChar(5)
+  pausaInicio    String?      @db.VarChar(5)
+  pausaFim       String?      @db.VarChar(5)
+  profissional   Profissional @relation(fields: [profissionalId], references: [id], onDelete: Cascade)
+
+  @@unique([profissionalId, diaSemana])
 }
 
 model RegistroOperacao {

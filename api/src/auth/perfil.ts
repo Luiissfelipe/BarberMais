@@ -9,4 +9,5 @@ export interface UsuarioAutenticado {
   email: string;
   trocaSenhaPendente: boolean;
   perfis: Perfil[];
+  profissionalId: string | null;
 }

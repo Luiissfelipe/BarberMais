@@ -13,6 +13,8 @@ const CAMPOS_SENSIVEIS = [
   'senha',
   'senhaAtual',
   'novaSenha',
+  'senhaTemporaria',
+  'confirmacao',
   'confirmacaoSenha',
   'authorization',
   'token',

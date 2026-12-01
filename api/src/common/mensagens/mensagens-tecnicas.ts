@@ -18,6 +18,17 @@ export const MensagensTecnicas = {
     status: 403,
     texto: 'Troque a senha para continuar.',
   },
+  CONFIRMACAO_NECESSARIA: {
+    codigo: 'CONFIRMACAO_NECESSARIA',
+    status: 409,
+    texto: 'Este e-mail é usado no login do profissional. Deseja alterá-lo?',
+  },
+  CONFIRMACAO_REDEFINICAO_NECESSARIA: {
+    codigo: 'CONFIRMACAO_REDEFINICAO_NECESSARIA',
+    status: 409,
+    texto:
+      'Tem certeza que deseja redefinir a senha deste profissional? O profissional deverá trocá-la no primeiro acesso.',
+  },
   NAO_ENCONTRADO: {
     codigo: 'NAO_ENCONTRADO',
     status: 404,

@@ -1,0 +1,49 @@
+import { ApiProperty } from '@nestjs/swagger';
+import { Transform } from 'class-transformer';
+import { IsEnum, IsOptional, IsString } from 'class-validator';
+import { aparar } from '../../common/texto-dto.js';
+import { DiaSemana } from '../../generated/prisma/enums.js';
+
+const PADRAO_HORARIO = '^([01]\\d|2[0-3]):[0-5]\\d$';
+
+export class HorarioAtendimentoDto {
+  @ApiProperty({ enum: DiaSemana, enumName: 'DiaSemana', example: 'SEGUNDA' })
+  @IsEnum(DiaSemana)
+  diaSemana!: DiaSemana;
+
+  @ApiProperty({ example: '08:00', maxLength: 5, pattern: PADRAO_HORARIO })
+  @Transform(aparar)
+  @IsOptional()
+  @IsString()
+  inicio?: string | null;
+
+  @ApiProperty({ example: '18:00', maxLength: 5, pattern: PADRAO_HORARIO })
+  @Transform(aparar)
+  @IsOptional()
+  @IsString()
+  fim?: string | null;
+
+  @ApiProperty({
+    example: '12:00',
+    maxLength: 5,
+    pattern: PADRAO_HORARIO,
+    nullable: true,
+    required: false,
+  })
+  @Transform(aparar)
+  @IsOptional()
+  @IsString()
+  pausaInicio?: string | null;
+
+  @ApiProperty({
+    example: '13:00',
+    maxLength: 5,
+    pattern: PADRAO_HORARIO,
+    nullable: true,
+    required: false,
+  })
+  @Transform(aparar)
+  @IsOptional()
+  @IsString()
+  pausaFim?: string | null;
+}

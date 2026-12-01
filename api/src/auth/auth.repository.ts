@@ -2,7 +2,15 @@ import { Inject, Injectable } from '@nestjs/common';
 import { TransactionHost } from '@nestjs-cls/transactional';
 import { normalizarEmail } from '../common/normalizar-email.js';
 import type { TransacaoHost } from '../database/transacao-host.js';
-import type { Usuario } from '../generated/prisma/client.js';
+import type { Prisma } from '../generated/prisma/client.js';
+
+const COM_PROFISSIONAL = {
+  profissional: { select: { id: true, status: true } },
+} satisfies Prisma.UsuarioInclude;
+
+export type UsuarioComProfissional = Prisma.UsuarioGetPayload<{
+  include: typeof COM_PROFISSIONAL;
+}>;
 
 export const MAX_TENTATIVAS_INVALIDAS = 5;
 export const MINUTOS_DE_BLOQUEIO = 15;
@@ -18,14 +26,18 @@ export class AuthRepository {
     @Inject(TransactionHost) private readonly txHost: TransacaoHost,
   ) {}
 
-  buscarUsuarioPorEmail(email: string): Promise<Usuario | null> {
+  buscarUsuarioPorEmail(email: string): Promise<UsuarioComProfissional | null> {
     return this.txHost.tx.usuario.findFirst({
       where: { email: normalizarEmail(email) },
+      include: COM_PROFISSIONAL,
     });
   }
 
-  buscarUsuarioPorId(id: string): Promise<Usuario | null> {
-    return this.txHost.tx.usuario.findUnique({ where: { id } });
+  buscarUsuarioPorId(id: string): Promise<UsuarioComProfissional | null> {
+    return this.txHost.tx.usuario.findUnique({
+      where: { id },
+      include: COM_PROFISSIONAL,
+    });
   }
 
   async reservarTentativa(id: string): Promise<TentativaReservada | null> {

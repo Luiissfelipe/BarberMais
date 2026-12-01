@@ -4,12 +4,17 @@ import { Mensagens } from '../common/mensagens/mensagens.js';
 import { MensagensTecnicas } from '../common/mensagens/mensagens-tecnicas.js';
 import {
   CredenciaisInvalidas,
+  SenhaRecusada,
   SupabaseAdminService,
   SupabaseIndisponivel,
 } from '../supabase/supabase-admin.service.js';
 import type { SessaoSupabase } from '../supabase/supabase-admin.service.js';
+import { StatusCadastro } from '../generated/prisma/enums.js';
 import { AuthRepository, MINUTOS_DE_BLOQUEIO } from './auth.repository.js';
-import type { TentativaReservada } from './auth.repository.js';
+import type {
+  TentativaReservada,
+  UsuarioComProfissional,
+} from './auth.repository.js';
 import type { TrocarSenhaDto } from './dto/trocar-senha.dto.js';
 import { Perfil } from './perfil.js';
 import type { UsuarioAutenticado } from './perfil.js';
@@ -17,6 +22,23 @@ import { ValidadorToken } from './validador-token.service.js';
 
 const DURACAO_DA_SESSAO_MS = 8 * 60 * 60 * 1000;
 const TOLERANCIA_DE_RELOGIO_MS = 60_000;
+
+function profissionalAtivo(usuario: UsuarioComProfissional): boolean {
+  return usuario.profissional?.status === StatusCadastro.ATIVO;
+}
+
+function acessoInativado(usuario: UsuarioComProfissional): boolean {
+  return !usuario.administrador && !profissionalAtivo(usuario);
+}
+
+function perfisDo(usuario: UsuarioComProfissional): Perfil[] {
+  if (!usuario.administrador) {
+    return [Perfil.PROFISSIONAL];
+  }
+  return profissionalAtivo(usuario)
+    ? [Perfil.ADMINISTRADOR, Perfil.PROFISSIONAL]
+    : [Perfil.ADMINISTRADOR];
+}
 
 @Injectable()
 export class AuthService {
@@ -44,14 +66,19 @@ export class AuthService {
     if (!usuario) {
       throw new ErroDeNegocio(Mensagens.MSGE_48);
     }
+    if (acessoInativado(usuario)) {
+      throw new ErroDeNegocio(Mensagens.MSGE_49);
+    }
+    const perfis = perfisDo(usuario);
     return {
       id: usuario.id,
       nome: usuario.nome,
       email: usuario.email,
       trocaSenhaPendente: usuario.trocaSenhaPendente,
-      perfis: [
-        usuario.administrador ? Perfil.ADMINISTRADOR : Perfil.PROFISSIONAL,
-      ],
+      perfis,
+      profissionalId: perfis.includes(Perfil.PROFISSIONAL)
+        ? (usuario.profissional?.id ?? null)
+        : null,
     };
   }
 
@@ -85,6 +112,13 @@ export class AuthService {
       ip,
     );
     await this.repository.zerarTentativas(usuario.id);
+    if (acessoInativado(usuario)) {
+      await this.encerrarSessaoRecusada(usuario.id, sessao);
+      this.logger.warn('Login recusado: acesso inativo', {
+        usuarioId: usuario.id,
+      });
+      throw new ErroDeNegocio(Mensagens.MSGE_49);
+    }
     this.logger.log('Login concluído', { usuarioId: usuario.id });
     return sessao;
   }
@@ -144,6 +178,9 @@ export class AuthService {
     try {
       return await chamada();
     } catch (erro) {
+      if (erro instanceof SenhaRecusada) {
+        throw new ErroDeNegocio(Mensagens.MSGE_06);
+      }
       if (erro instanceof SupabaseIndisponivel) {
         this.logger.warn('Serviço de autenticação indisponível', {
           usuarioId,
@@ -178,6 +215,20 @@ export class AuthService {
         throw new ErroDeNegocio(MensagensTecnicas.SERVICO_INDISPONIVEL);
       }
       throw erro;
+    }
+  }
+
+  private async encerrarSessaoRecusada(
+    usuarioId: string,
+    sessao: SessaoSupabase,
+  ): Promise<void> {
+    try {
+      await this.supabase.encerrarSessao(sessao.access_token);
+    } catch (erro) {
+      this.logger.warn('Sessão de acesso inativo não foi encerrada', {
+        usuarioId,
+        erro: erro instanceof Error ? erro.name : 'desconhecido',
+      });
     }
   }
 

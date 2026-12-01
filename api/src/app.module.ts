@@ -10,6 +10,7 @@ import { FiltroExcecoes } from './common/erros/filtro-excecoes.js';
 import { validarVariaveisAmbiente } from './config/env.validation.js';
 import { DatabaseModule } from './database/database.module.js';
 import { PrismaService } from './database/prisma.service.js';
+import { ProfissionaisModule } from './profissionais/profissionais.module.js';
 import { RegistroOperacaoModule } from './registro-operacao/registro-operacao.module.js';
 import { ServicosModule } from './servicos/servicos.module.js';
 
@@ -27,6 +28,7 @@ import { ServicosModule } from './servicos/servicos.module.js';
           imports: [DatabaseModule],
           adapter: new TransactionalAdapterPrisma({
             prismaInjectionToken: PrismaService,
+            defaultTxOptions: { timeout: 15_000 },
           }),
         }),
       ],
@@ -35,6 +37,7 @@ import { ServicosModule } from './servicos/servicos.module.js';
     AuthModule,
     BarbeariaModule,
     ServicosModule,
+    ProfissionaisModule,
   ],
   providers: [{ provide: APP_FILTER, useClass: FiltroExcecoes }],
 })
