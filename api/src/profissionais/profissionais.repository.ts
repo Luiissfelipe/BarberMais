@@ -152,6 +152,14 @@ export class ProfissionaisRepository {
     return linhas[0]?.email ?? null;
   }
 
+  async exigirTrocaDeSenha(usuarioId: string): Promise<void> {
+    await this.txHost.tx.usuario.update({
+      where: { id: usuarioId },
+      data: { trocaSenhaPendente: true },
+      select: { id: true },
+    });
+  }
+
   async buscarEmailDoUsuario(id: string): Promise<string | null> {
     const usuario = await this.txHost.tx.usuario.findUnique({
       where: { id },

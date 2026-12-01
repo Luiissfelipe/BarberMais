@@ -22,6 +22,7 @@ import type { AlterarHorariosDto } from './dto/alterar-horarios.dto.js';
 import type { CadastrarProfissionalDto } from './dto/cadastrar-profissional.dto.js';
 import type { EditarProfissionalDto } from './dto/editar-profissional.dto.js';
 import type { HorarioAtendimentoDto } from './dto/horario-atendimento.dto.js';
+import type { RedefinirSenhaDto } from './dto/redefinir-senha.dto.js';
 import type { ProfissionalPublicoDto } from './dto/profissional-publico.dto.js';
 import type { ProfissionalDto } from './dto/profissional.dto.js';
 import { ProfissionaisRepository } from './profissionais.repository.js';
@@ -34,6 +35,11 @@ import type {
 
 interface EstadoDaTroca {
   contaPossivelmenteAlterada: boolean;
+}
+
+interface EstadoDaRedefinicao {
+  senhaPossivelmenteAplicada: boolean;
+  falhaIncerta: ErroDeNegocio | null;
 }
 
 const SENHA_MAXIMA_EM_BYTES = 72;
@@ -143,6 +149,86 @@ export class ProfissionaisService {
 
   listarAtivos(): Promise<ProfissionalPublicoDto[]> {
     return this.repository.listarAtivos();
+  }
+
+  async redefinirSenha(id: string, dto: RedefinirSenhaDto): Promise<void> {
+    const atual = await this.obter(id);
+    if (atual.usuario.administrador) {
+      throw new ErroDeNegocio(MensagensTecnicas.CAMPO_NAO_PERMITIDO);
+    }
+    if (Buffer.byteLength(dto.senhaTemporaria) > SENHA_MAXIMA_EM_BYTES) {
+      throw new ErroDeNegocio(Mensagens.MSGE_06);
+    }
+    if (dto.confirmarRedefinicao !== true) {
+      throw new ErroDeNegocio(
+        MensagensTecnicas.CONFIRMACAO_REDEFINICAO_NECESSARIA,
+      );
+    }
+    const estado: EstadoDaRedefinicao = {
+      senhaPossivelmenteAplicada: false,
+      falhaIncerta: null,
+    };
+    try {
+      await this.gravarRedefinicao(atual, dto.senhaTemporaria, estado);
+    } catch (erro) {
+      if (estado.senhaPossivelmenteAplicada) {
+        this.logger.error(
+          'A senha da conta pode ter sido redefinida no Supabase sem a gravação no banco: repetir a redefinição',
+          { profissionalId: atual.id, usuarioId: atual.usuarioId },
+        );
+      }
+      throw erro;
+    }
+    if (estado.falhaIncerta) {
+      this.logger.warn(
+        'Resultado da redefinição incerto no Supabase: troca de senha pendente mantida, repetir a redefinição',
+        { profissionalId: atual.id, usuarioId: atual.usuarioId },
+      );
+      throw estado.falhaIncerta;
+    }
+    this.logger.log('Senha do profissional redefinida', {
+      profissionalId: atual.id,
+    });
+  }
+
+  @Transactional()
+  private async gravarRedefinicao(
+    atual: ProfissionalCompleto,
+    senhaTemporaria: string,
+    estado: EstadoDaRedefinicao,
+  ): Promise<void> {
+    await this.repository.exigirTrocaDeSenha(atual.usuarioId);
+    await this.registroOperacao.registrar({
+      origem: Origem.Usuario,
+      operacao: Operacao.RedefinicaoSenhaProfissional,
+      entidade: Entidade.Profissional,
+      idItem: atual.id,
+    });
+    try {
+      await this.supabase.definirSenha(atual.usuarioId, senhaTemporaria);
+    } catch (erro) {
+      if (erro instanceof SenhaRecusada) {
+        throw new ErroDeNegocio(Mensagens.MSGE_06);
+      }
+      if (!(erro instanceof SupabaseIndisponivel)) {
+        throw erro;
+      }
+      if (erro.status === 429) {
+        throw new ErroDeNegocio(MensagensTecnicas.SERVICO_INDISPONIVEL);
+      }
+      estado.senhaPossivelmenteAplicada = true;
+      estado.falhaIncerta = new ErroDeNegocio(
+        MensagensTecnicas.SERVICO_INDISPONIVEL,
+      );
+      this.logger.debug('Resultado da senha temporária incerto no Supabase', {
+        profissionalId: atual.id,
+      });
+      return;
+    }
+    estado.senhaPossivelmenteAplicada = true;
+    this.logger.debug('Senha temporária aplicada no Supabase', {
+      profissionalId: atual.id,
+    });
   }
 
   private async obter(id: string): Promise<ProfissionalCompleto> {

@@ -3,6 +3,7 @@ import {
   Controller,
   Get,
   Header,
+  HttpCode,
   Param,
   ParseUUIDPipe,
   Patch,
@@ -14,6 +15,7 @@ import {
   ApiBearerAuth,
   ApiConflictResponse,
   ApiCreatedResponse,
+  ApiNoContentResponse,
   ApiOkResponse,
   ApiOperation,
   ApiServiceUnavailableResponse,
@@ -30,6 +32,7 @@ import { AlterarHorariosDto } from './dto/alterar-horarios.dto.js';
 import { CadastrarProfissionalDto } from './dto/cadastrar-profissional.dto.js';
 import { EditarProfissionalDto } from './dto/editar-profissional.dto.js';
 import { PesquisarProfissionaisDto } from './dto/pesquisar-profissionais.dto.js';
+import { RedefinirSenhaDto } from './dto/redefinir-senha.dto.js';
 import { ProfissionalPublicoDto } from './dto/profissional-publico.dto.js';
 import { ProfissionalDto } from './dto/profissional.dto.js';
 import { ProfissionaisService } from './profissionais.service.js';
@@ -131,6 +134,28 @@ export class ProfissionaisController {
     @Body() dto: AlterarHorariosDto,
   ): Promise<ProfissionalDto> {
     return this.service.alterarHorarios(id, dto);
+  }
+
+  @Post(':id/redefinir-senha')
+  @HttpCode(204)
+  @Perfis(Perfil.ADMINISTRADOR)
+  @ApiBearerAuth()
+  @ApiOperation({
+    summary:
+      'Redefinir a senha do profissional com uma senha temporária (Administrador)',
+  })
+  @ApiNoContentResponse({ description: 'Senha redefinida' })
+  @ApiConflictResponse({
+    description:
+      'Redefinição sem confirmação (CONFIRMACAO_REDEFINICAO_NECESSARIA, texto da MSGC-03)',
+    type: RespostaErroDto,
+  })
+  @ApiServiceUnavailableResponse(INDISPONIVEL)
+  redefinirSenha(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: RedefinirSenhaDto,
+  ): Promise<void> {
+    return this.service.redefinirSenha(id, dto);
   }
 
   @Patch(':id/inativar')
