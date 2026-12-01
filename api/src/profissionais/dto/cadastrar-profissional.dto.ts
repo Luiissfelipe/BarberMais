@@ -1,15 +1,10 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { Transform, Type } from 'class-transformer';
+import { Transform } from 'class-transformer';
 import {
-  ArrayMaxSize,
-  ArrayMinSize,
-  ArrayUnique,
-  IsArray,
   IsBoolean,
   IsEmail,
   IsNotEmpty,
   IsNumber,
-  IsObject,
   IsOptional,
   IsString,
   Matches,
@@ -18,7 +13,6 @@ import {
   Min,
   MinLength,
   ValidateIf,
-  ValidateNested,
 } from 'class-validator';
 import { DuasCasasDecimais } from '../../common/duas-casas-decimais.js';
 import { msge } from '../../common/mensagens/mensagens.js';
@@ -28,7 +22,8 @@ import {
   aparar,
   textoObrigatorio,
 } from '../../common/texto-dto.js';
-import { HorarioAtendimentoDto } from './horario-atendimento.dto.js';
+import type { HorarioAtendimentoDto } from './horario-atendimento.dto.js';
+import { ListaDeHorarios } from './lista-de-horarios.decorator.js';
 
 const COMISSAO_MINIMA = 0;
 const COMISSAO_MAXIMA = 100;
@@ -102,18 +97,6 @@ export class CadastrarProfissionalDto {
   @IsString({ message: msge('MSGE-06') })
   senha?: string;
 
-  @ApiProperty({
-    type: [HorarioAtendimentoDto],
-    minItems: 1,
-    maxItems: 7,
-    description: 'Só os dias em que o profissional atende, sem repetir o dia',
-  })
-  @Type(() => HorarioAtendimentoDto)
-  @ValidateNested({ each: true })
-  @ArrayUnique((horario: HorarioAtendimentoDto | null) => horario?.diaSemana)
-  @ArrayMaxSize(7)
-  @ArrayMinSize(1, { message: msge('MSGE-07') })
-  @IsObject({ each: true })
-  @IsArray({ message: msge('MSGE-07') })
+  @ListaDeHorarios()
   horarios!: HorarioAtendimentoDto[];
 }
