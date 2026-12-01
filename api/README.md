@@ -168,6 +168,17 @@ Recebe `email` e `senha` e devolve a sessão do Supabase como está (`access_tok
 - **Configuração do Supabase na implantação (RA-22)**: o `POST /auth/login` e o `MSGE-49` só valem para quem passa pela API. No painel do Supabase, manter o cadastro público (signup) e o login anônimo desligados (estado em 01/12/2026, conferido em `/auth/v1/settings`) e não configurar SMTP próprio sem reavaliar o risco (a redefinição é só pelo Administrador, RF-01.E3; `/recover` e `/otp` não podem ser desligados no painel); senão quem tem a chave publicável pode tentar senhas direto no Supabase sem o bloqueio de 5 tentativas e, errando o e-mail do cadastro, o dono do endereço errado poderia pedir um link de acesso.
 - **Sem `RegistroOperacao`** no cadastro (o RNF-11 só lista a troca de e-mail e a redefinição de senha). Log `log`: `Profissional cadastrado` (com `profissionalId` e `codigo`); `warn`: `Conta apagada: o profissional não foi gravado`; `error`: `Conta órfã no Supabase…` (com `usuarioId`). Nunca nome, e-mail ou senha.
 
+## Clientes (`/clientes`)
+
+- **Rotas** (Administrador e Profissional; sem token `401` `MSGE-48`): `POST /clientes` (`201`), `GET /clientes?busca=`, `GET /clientes/:id` e `PUT /clientes/:id`. As mensagens de sucesso (MSGS-07 e 08) ficam no front. Bloquear, liberar e excluir (T18 e T19) ainda não existem.
+- **Resposta** (`ClienteDto`): `id` (UUID, para a rota de detalhe), `codigo` (inteiro sequencial, só para exibição e pesquisa), `nome`, `telefone` e `status` (`ATIVO` ou `BLOQUEADO`; todo cliente novo nasce `ATIVO`). `anonimizado` e as datas não saem na API.
+- **Corpo** (`POST` e `PUT`, os dois campos obrigatórios; `PUT` troca nome e telefone de uma vez): nome em branco → `400` `MSGE-13`; telefone ausente ou fora de `(00) 00000-0000` / `(00) 0000-0000` (10 ou 11 dígitos, com DDD) → `400` `MSGE-14`; nome com mais de 60 caracteres, com caractere de controle ou invisível → `CAMPO_INVALIDO` (sem mensagem na documentação). Espaços nas pontas são aparados. Campo extra (`status`, `anonimizado`, `codigo`, `id`) → `400` `CAMPO_NAO_PERMITIDO`.
+- **Telefone único**: o service confere antes de gravar (um telefone repetido comum não gasta código) e o índice único `Cliente_telefone_key` decide as corridas; o repository traduz a violação para `409` `MSGE-15`, sem dizer quem é o dono. O telefone é comparado como texto no formato fixo: `(11) 9123-4567` e `(11) 91234-5678` são telefones diferentes.
+- **Pesquisa** (`busca`, até 60 caracteres): sem termo, lista todos por `codigo`. Casa o `codigo` (termo só de dígitos), parte do nome (sem diferenciar caixa e acento, mesmo `unaccent_imutavel` dos serviços) e, quando o termo tem só dígitos e `( ) - espaço` e **ao menos 3 dígitos**, um trecho dos dígitos do telefone (`912` e `(21) 3456` acham). Termo com letra e dígitos não busca telefone. Sem resultado: `200` com lista vazia (o front mostra a MSGE-18). A condição de nome e código vem de `src/database/condicao-pesquisa.ts`, compartilhada com serviços e profissionais.
+- **Anonimizados** (a coluna `anonimizado`, usada pela T19): nunca aparecem na listagem, na pesquisa nem em `GET /clientes/:id` (`404`), e não podem ser editados (o `UPDATE` do repository também filtra `anonimizado = false`, então uma anonimização que entre entre a conferência e a gravação não é desfeita: a edição responde `404`). A anonimização (T19) precisa trocar o telefone por um valor único de até 15 caracteres; enquanto isso não existe, o telefone de um anonimizado ainda conta como usado.
+- **Sem `RegistroOperacao`**: incluir e alterar não são operações sensíveis. Log `log`: `Cliente cadastrado` (com `clienteId` e `codigo`) e `Cliente alterado` (só com `clienteId`); nunca nome ou telefone.
+- **`dataAceitePolitica`**: a coluna existe e fica sempre nula (Política de Privacidade adiada).
+
 ## Transações e registro de operações (RNF-11)
 
 - As transações usam `nestjs-cls` com o adaptador do Prisma. O service abre a transação com `@Transactional()` e os repositories usam o `TransactionHost` (`txHost.tx`) em vez do `PrismaService`; no construtor, `@Inject(TransactionHost) private readonly txHost: TransacaoHost`, com o tipo `TransacaoHost` de `src/database/transacao-host.ts` (o `@Inject` é necessário porque o tipo é um alias): assim tudo que o service grava, inclusive o registro da operação, entra na mesma transação. Se o método lançar um erro, tudo é desfeito. Nunca use `prisma.$transaction` direto. O prazo de qualquer transação é de 15 s (`defaultTxOptions` no `app.module.ts`; o padrão do Prisma, 5 s, é menor que o prazo de 10 s das chamadas ao Supabase). Ao travar várias linhas na mesma transação, use sempre a mesma ordem (em profissionais: `Usuario` e depois `Profissional`). Uma operação atômica que é só do repository (travar a linha, apagar e regravar, sem regra de negócio no meio) pode abrir a própria transação com `txHost.withTransaction`, que se junta à do service se houver uma (propagação `REQUIRED`).
@@ -222,8 +233,9 @@ src/
 ├─ barbearia/              endereço e horário de funcionamento (`/barbearia`)
 ├─ servicos/               cadastro, listagem e pesquisa de serviços (`/servicos`)
 ├─ profissionais/          cadastro com conta de acesso e horários (`/profissionais`)
+├─ clientes/               cadastro, alteração, listagem e pesquisa de clientes (`/clientes`)
 ├─ instalacao/             comando que instala o Administrador (fora da API HTTP)
-└─ <modulo>/               um por área: clientes, planos-assinatura [a criar]
+└─ <modulo>/               um por área: planos-assinatura [a criar]
 ```
 
 ## Camadas (RNF-13)
