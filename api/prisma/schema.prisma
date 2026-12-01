@@ -18,6 +18,40 @@ model Usuario {
   registrosOperacao   RegistroOperacao[]
 }
 
+enum DiaSemana {
+  SEGUNDA
+  TERCA
+  QUARTA
+  QUINTA
+  SEXTA
+  SABADO
+  DOMINGO
+}
+
+model Barbearia {
+  id          String                 @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  cep         String                 @db.VarChar(8)
+  logradouro  String                 @db.VarChar(60)
+  numero      String                 @db.VarChar(10)
+  complemento String?                @db.VarChar(40)
+  bairro      String                 @db.VarChar(40)
+  cidade      String                 @db.VarChar(40)
+  uf          String                 @db.VarChar(2)
+  horarios    HorarioFuncionamento[]
+}
+
+model HorarioFuncionamento {
+  id          String    @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  barbeariaId String    @db.Uuid
+  diaSemana   DiaSemana
+  aberto      Boolean
+  abertura    String?   @db.VarChar(5)
+  fechamento  String?   @db.VarChar(5)
+  barbearia   Barbearia @relation(fields: [barbeariaId], references: [id], onDelete: Cascade)
+
+  @@unique([barbeariaId, diaSemana])
+}
+
 model RegistroOperacao {
   id            String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
   operacao      String
