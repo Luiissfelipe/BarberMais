@@ -3,6 +3,7 @@ import { TransactionHost } from '@nestjs-cls/transactional';
 import { ErroDeNegocio } from '../common/erros/erro-de-negocio.js';
 import { Mensagens } from '../common/mensagens/mensagens.js';
 import { normalizarEmail } from '../common/normalizar-email.js';
+import { condicaoNomeOuCodigo } from '../database/condicao-pesquisa.js';
 import type { TransacaoHost } from '../database/transacao-host.js';
 import { Prisma } from '../generated/prisma/client.js';
 import { StatusCadastro } from '../generated/prisma/enums.js';
@@ -48,8 +49,6 @@ export interface ContaNova {
   id: string;
   email: string;
 }
-
-const CODIGO_MAXIMO = 2_147_483_647;
 
 @Injectable()
 export class ProfissionaisRepository {
@@ -214,15 +213,10 @@ export class ProfissionaisRepository {
         orderBy: { codigo: 'asc' },
       });
     }
-    const codigo = /^\d+$/.test(busca) ? Number(busca) : null;
     const ids = await this.txHost.tx.$queryRaw<{ id: string }[]>`
       SELECT "id"
       FROM "Profissional"
-      WHERE position(
-              lower("unaccent_imutavel"(${busca}::text))
-              IN lower("unaccent_imutavel"("nome"))
-            ) > 0
-         OR "codigo" = ${codigo !== null && codigo <= CODIGO_MAXIMO ? codigo : null}::int
+      WHERE ${condicaoNomeOuCodigo(busca)}
     `;
     return this.txHost.tx.profissional.findMany({
       where: { id: { in: ids.map(({ id }) => id) } },

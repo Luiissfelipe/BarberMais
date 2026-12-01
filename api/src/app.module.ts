@@ -6,6 +6,7 @@ import { TransactionalAdapterPrisma } from '@nestjs-cls/transactional-adapter-pr
 import { ClsModule } from 'nestjs-cls';
 import { AuthModule } from './auth/auth.module.js';
 import { BarbeariaModule } from './barbearia/barbearia.module.js';
+import { ClientesModule } from './clientes/clientes.module.js';
 import { FiltroExcecoes } from './common/erros/filtro-excecoes.js';
 import { validarVariaveisAmbiente } from './config/env.validation.js';
 import { DatabaseModule } from './database/database.module.js';
@@ -38,6 +39,7 @@ import { ServicosModule } from './servicos/servicos.module.js';
     BarbeariaModule,
     ServicosModule,
     ProfissionaisModule,
+    ClientesModule,
   ],
   providers: [{ provide: APP_FILTER, useClass: FiltroExcecoes }],
 })
