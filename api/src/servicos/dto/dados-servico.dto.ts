@@ -17,7 +17,7 @@ const DURACOES_VALIDAS = Array.from(
 const SEM_CARACTERE_INVISIVEL = /^[^\p{Cf}]*$/u;
 const COM_CARACTERE_VISIVEL = /[^\s\p{Cf}]/u;
 
-export class CriarServicoDto {
+export class DadosServicoDto {
   @ApiProperty({ example: 'Corte e barba', maxLength: 60 })
   @Matches(SEM_CARACTERE_INVISIVEL)
   @Matches(COM_CARACTERE_VISIVEL, { message: msge('MSGE-19') })
