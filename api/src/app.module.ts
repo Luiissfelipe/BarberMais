@@ -28,6 +28,7 @@ import { ServicosModule } from './servicos/servicos.module.js';
           imports: [DatabaseModule],
           adapter: new TransactionalAdapterPrisma({
             prismaInjectionToken: PrismaService,
+            defaultTxOptions: { timeout: 15_000 },
           }),
         }),
       ],
