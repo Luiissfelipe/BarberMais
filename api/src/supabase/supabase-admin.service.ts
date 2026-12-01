@@ -124,6 +124,9 @@ export class SupabaseAdminService {
       password: senha,
     });
     if (error) {
+      if (error.code === 'weak_password') {
+        throw new SenhaRecusada();
+      }
       throw this.traduzirFalha(error);
     }
   }

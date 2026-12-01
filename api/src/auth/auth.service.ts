@@ -4,6 +4,7 @@ import { Mensagens } from '../common/mensagens/mensagens.js';
 import { MensagensTecnicas } from '../common/mensagens/mensagens-tecnicas.js';
 import {
   CredenciaisInvalidas,
+  SenhaRecusada,
   SupabaseAdminService,
   SupabaseIndisponivel,
 } from '../supabase/supabase-admin.service.js';
@@ -177,6 +178,9 @@ export class AuthService {
     try {
       return await chamada();
     } catch (erro) {
+      if (erro instanceof SenhaRecusada) {
+        throw new ErroDeNegocio(Mensagens.MSGE_06);
+      }
       if (erro instanceof SupabaseIndisponivel) {
         this.logger.warn('Serviço de autenticação indisponível', {
           usuarioId,
