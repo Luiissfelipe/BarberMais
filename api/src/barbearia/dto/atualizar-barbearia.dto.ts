@@ -1,4 +1,3 @@
-import { applyDecorators } from '@nestjs/common';
 import { ApiProperty } from '@nestjs/swagger';
 import { Transform, Type } from 'class-transformer';
 import {
@@ -7,7 +6,6 @@ import {
   ArrayUnique,
   IsArray,
   IsIn,
-  IsNotEmpty,
   IsObject,
   IsOptional,
   IsString,
@@ -16,24 +14,13 @@ import {
   ValidateNested,
 } from 'class-validator';
 import { msge } from '../../common/mensagens/mensagens.js';
-import type { CodigoMsge } from '../../common/mensagens/mensagens.js';
+import {
+  SEM_CARACTERE_DE_CONTROLE,
+  aparar,
+  textoObrigatorio,
+} from '../../common/texto-dto.js';
 import { UNIDADES_FEDERATIVAS } from '../unidades-federativas.js';
 import { HorarioFuncionamentoDto } from './horario-funcionamento.dto.js';
-
-const SEM_CARACTERE_DE_CONTROLE = /^\P{Cc}*$/u;
-
-const aparar = ({ value }: { value: unknown }): unknown =>
-  typeof value === 'string' ? value.trim() : value;
-
-function textoObrigatorio(maximo: number, mensagem: CodigoMsge) {
-  return applyDecorators(
-    Transform(aparar),
-    IsString({ message: msge(mensagem) }),
-    IsNotEmpty({ message: msge(mensagem) }),
-    MaxLength(maximo),
-    Matches(SEM_CARACTERE_DE_CONTROLE),
-  );
-}
 
 export class AtualizarBarbeariaDto {
   @ApiProperty({ example: '76380-000', maxLength: 9 })
