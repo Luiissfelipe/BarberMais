@@ -105,3 +105,19 @@ model RegistroOperacao {
   @@index([idItem, dataHora])
   @@index([responsavelId])
 }
+
+enum StatusCliente {
+  ATIVO
+  BLOQUEADO
+}
+
+model Cliente {
+  id                      String        @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  codigo                  Int           @unique @default(autoincrement())
+  nome                    String        @db.VarChar(60)
+  telefone                String        @unique @db.VarChar(15)
+  status                  StatusCliente @default(ATIVO)
+  anonimizado             Boolean       @default(false)
+  dataSolicitacaoExclusao DateTime?     @db.Date
+  dataAceitePolitica      DateTime?     @db.Date
+}
