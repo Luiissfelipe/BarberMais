@@ -52,6 +52,20 @@ model HorarioFuncionamento {
   @@unique([barbeariaId, diaSemana])
 }
 
+enum StatusCadastro {
+  ATIVO
+  INATIVO
+}
+
+model Servico {
+  id         String         @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  codigo     Int            @unique @default(autoincrement())
+  nome       String         @db.VarChar(60)
+  duracaoMin Int
+  preco      Decimal        @db.Decimal(8, 2)
+  status     StatusCadastro @default(ATIVO)
+}
+
 model RegistroOperacao {
   id            String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
   operacao      String
