@@ -5,6 +5,8 @@ import { msge } from './mensagens/mensagens.js';
 import type { CodigoMsge } from './mensagens/mensagens.js';
 
 export const SEM_CARACTERE_DE_CONTROLE = /^\P{Cc}*$/u;
+export const SEM_CARACTERE_INVISIVEL = /^[^\p{Cf}]*$/u;
+export const COM_CARACTERE_VISIVEL = /[^\s\p{Cf}]/u;
 
 export const aparar = ({ value }: { value: unknown }): unknown =>
   typeof value === 'string' ? value.trim() : value;

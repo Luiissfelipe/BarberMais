@@ -2,7 +2,11 @@ import { ApiProperty } from '@nestjs/swagger';
 import { IsIn, IsNumber, Matches, Max, Min } from 'class-validator';
 import { DuasCasasDecimais } from '../../common/duas-casas-decimais.js';
 import { msge } from '../../common/mensagens/mensagens.js';
-import { textoObrigatorio } from '../../common/texto-dto.js';
+import {
+  COM_CARACTERE_VISIVEL,
+  SEM_CARACTERE_INVISIVEL,
+  textoObrigatorio,
+} from '../../common/texto-dto.js';
 
 const DURACAO_MINIMA = 15;
 const DURACAO_MAXIMA = 480;
@@ -13,9 +17,6 @@ const DURACOES_VALIDAS = Array.from(
   { length: DURACAO_MAXIMA / DURACAO_MINIMA },
   (_, indice) => (indice + 1) * DURACAO_MINIMA,
 );
-
-const SEM_CARACTERE_INVISIVEL = /^[^\p{Cf}]*$/u;
-const COM_CARACTERE_VISIVEL = /[^\s\p{Cf}]/u;
 
 export class DadosServicoDto {
   @ApiProperty({ example: 'Corte e barba', maxLength: 60 })
