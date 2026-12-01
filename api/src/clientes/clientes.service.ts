@@ -1,8 +1,12 @@
 import { Injectable, Logger } from '@nestjs/common';
+import { Transactional } from '@nestjs-cls/transactional';
 import { ErroDeNegocio } from '../common/erros/erro-de-negocio.js';
 import { Mensagens } from '../common/mensagens/mensagens.js';
 import { MensagensTecnicas } from '../common/mensagens/mensagens-tecnicas.js';
 import type { Cliente } from '../generated/prisma/client.js';
+import { StatusCliente } from '../generated/prisma/enums.js';
+import { Entidade, Operacao, Origem } from '../registro-operacao/operacao.js';
+import { RegistroOperacaoService } from '../registro-operacao/registro-operacao.service.js';
 import { ClientesRepository } from './clientes.repository.js';
 import type { ClienteDto } from './dto/cliente.dto.js';
 import type { DadosClienteDto } from './dto/dados-cliente.dto.js';
@@ -21,7 +25,10 @@ function converterParaDto(cliente: Cliente): ClienteDto {
 export class ClientesService {
   private readonly logger = new Logger(ClientesService.name);
 
-  constructor(private readonly repository: ClientesRepository) {}
+  constructor(
+    private readonly repository: ClientesRepository,
+    private readonly registroOperacao: RegistroOperacaoService,
+  ) {}
 
   async cadastrar(dto: DadosClienteDto): Promise<ClienteDto> {
     if (await this.repository.existeTelefone(dto.telefone)) {
@@ -51,6 +58,26 @@ export class ClientesService {
     return converterParaDto(cliente);
   }
 
+  bloquear(id: string): Promise<ClienteDto> {
+    return this.mudarStatus(
+      id,
+      StatusCliente.ATIVO,
+      StatusCliente.BLOQUEADO,
+      Operacao.BloqueioCliente,
+      'Cliente bloqueado',
+    );
+  }
+
+  liberar(id: string): Promise<ClienteDto> {
+    return this.mudarStatus(
+      id,
+      StatusCliente.BLOQUEADO,
+      StatusCliente.ATIVO,
+      Operacao.LiberacaoCliente,
+      'Cliente liberado',
+    );
+  }
+
   async pesquisar(busca: string | undefined): Promise<ClienteDto[]> {
     const clientes = await this.repository.pesquisar(busca);
     return clientes.map(converterParaDto);
@@ -58,6 +85,49 @@ export class ClientesService {
 
   async consultar(id: string): Promise<ClienteDto> {
     return converterParaDto(await this.obter(id));
+  }
+
+  private async mudarStatus(
+    id: string,
+    de: StatusCliente,
+    para: StatusCliente,
+    operacao: Operacao,
+    mensagemDoLog: string,
+  ): Promise<ClienteDto> {
+    const { cliente, alterado } = await this.gravarMudancaDeStatus(
+      id,
+      de,
+      para,
+      operacao,
+    );
+    if (alterado) {
+      this.logger.log(mensagemDoLog, { clienteId: cliente.id });
+    }
+    return converterParaDto(cliente);
+  }
+
+  @Transactional()
+  private async gravarMudancaDeStatus(
+    id: string,
+    de: StatusCliente,
+    para: StatusCliente,
+    operacao: Operacao,
+  ): Promise<{ cliente: Cliente; alterado: boolean }> {
+    const atual = await this.obter(id);
+    if (atual.status !== de) {
+      return { cliente: atual, alterado: false };
+    }
+    if (!(await this.repository.alterarStatus(id, de, para))) {
+      return { cliente: await this.obter(id), alterado: false };
+    }
+    await this.registroOperacao.registrar({
+      origem: Origem.Usuario,
+      operacao,
+      entidade: Entidade.Cliente,
+      idItem: id,
+      valorAnterior: de,
+    });
+    return { cliente: await this.obter(id), alterado: true };
   }
 
   private async obter(id: string): Promise<Cliente> {

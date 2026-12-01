@@ -4,6 +4,7 @@ import {
   Get,
   Param,
   ParseUUIDPipe,
+  Patch,
   Post,
   Put,
   Query,
@@ -71,5 +72,29 @@ export class ClientesController {
     @Body() dto: DadosClienteDto,
   ): Promise<ClienteDto> {
     return this.service.atualizar(id, dto);
+  }
+
+  @Patch(':id/bloquear')
+  @Perfis(Perfil.ADMINISTRADOR)
+  @ApiOperation({
+    summary: 'Bloquear o cliente (Administrador)',
+    description:
+      'Idempotente: se o cliente já estiver bloqueado, responde 200 sem alterar nem registrar.',
+  })
+  @ApiOkResponse({ type: ClienteDto })
+  bloquear(@Param('id', ParseUUIDPipe) id: string): Promise<ClienteDto> {
+    return this.service.bloquear(id);
+  }
+
+  @Patch(':id/liberar')
+  @Perfis(Perfil.ADMINISTRADOR)
+  @ApiOperation({
+    summary: 'Liberar o cliente bloqueado (Administrador)',
+    description:
+      'Idempotente: se o cliente já estiver ativo, responde 200 sem alterar nem registrar.',
+  })
+  @ApiOkResponse({ type: ClienteDto })
+  liberar(@Param('id', ParseUUIDPipe) id: string): Promise<ClienteDto> {
+    return this.service.liberar(id);
   }
 }

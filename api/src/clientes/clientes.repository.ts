@@ -7,6 +7,7 @@ import { condicaoNomeOuCodigo } from '../database/condicao-pesquisa.js';
 import type { TransacaoHost } from '../database/transacao-host.js';
 import { Prisma } from '../generated/prisma/client.js';
 import type { Cliente } from '../generated/prisma/client.js';
+import type { StatusCliente } from '../generated/prisma/enums.js';
 
 export interface DadosDoCliente {
   nome: string;
@@ -33,6 +34,18 @@ export class ClientesRepository {
         data: dados,
       }),
     );
+  }
+
+  async alterarStatus(
+    id: string,
+    de: StatusCliente,
+    para: StatusCliente,
+  ): Promise<boolean> {
+    const { count } = await this.txHost.tx.cliente.updateMany({
+      where: { id, anonimizado: false, status: de },
+      data: { status: para },
+    });
+    return count === 1;
   }
 
   async existeTelefone(telefone: string, exceto?: string): Promise<boolean> {
