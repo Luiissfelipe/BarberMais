@@ -19,4 +19,10 @@ export class ServicoDto {
 
   @ApiProperty({ enum: StatusCadastro, example: StatusCadastro.ATIVO })
   status!: StatusCadastro;
+
+  @ApiProperty({
+    example: 2,
+    description: 'Quantos planos ativos incluem o serviço',
+  })
+  planosAtivos!: number;
 }
