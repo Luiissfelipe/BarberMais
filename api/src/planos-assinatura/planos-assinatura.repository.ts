@@ -72,6 +72,14 @@ export class PlanosAssinaturaRepository {
     );
   }
 
+  alterarStatus(id: string, status: StatusCadastro): Promise<PlanoCompleto> {
+    return this.txHost.tx.planoAssinatura.update({
+      where: { id },
+      data: { status },
+      include: COMPLETO,
+    });
+  }
+
   /** Trava a linha do plano até o fim da transação; falso se ele não existe. */
   async travar(id: string): Promise<boolean> {
     const linhas = await this.txHost.tx.$queryRaw<unknown[]>`

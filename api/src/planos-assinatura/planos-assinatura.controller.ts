@@ -4,6 +4,7 @@ import {
   Get,
   Param,
   ParseUUIDPipe,
+  Patch,
   Post,
   Put,
   Query,
@@ -70,5 +71,21 @@ export class PlanosAssinaturaController {
     @Body() dto: DadosPlanoDto,
   ): Promise<PlanoDto> {
     return this.service.atualizar(id, dto);
+  }
+
+  @Patch(':id/inativar')
+  @Perfis(Perfil.ADMINISTRADOR)
+  @ApiOperation({ summary: 'Inativar o plano (Administrador)' })
+  @ApiOkResponse({ type: PlanoDto })
+  inativar(@Param('id', ParseUUIDPipe) id: string): Promise<PlanoDto> {
+    return this.service.inativar(id);
+  }
+
+  @Patch(':id/ativar')
+  @Perfis(Perfil.ADMINISTRADOR)
+  @ApiOperation({ summary: 'Ativar o plano (Administrador)' })
+  @ApiOkResponse({ type: PlanoDto })
+  ativar(@Param('id', ParseUUIDPipe) id: string): Promise<PlanoDto> {
+    return this.service.ativar(id);
   }
 }

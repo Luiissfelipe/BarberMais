@@ -56,6 +56,14 @@ export class PlanosAssinaturaService {
     return converterParaDto(plano);
   }
 
+  inativar(id: string): Promise<PlanoDto> {
+    return this.mudarStatus(id, StatusCadastro.INATIVO, 'Plano inativado');
+  }
+
+  ativar(id: string): Promise<PlanoDto> {
+    return this.mudarStatus(id, StatusCadastro.ATIVO, 'Plano ativado');
+  }
+
   async pesquisar(busca: string | undefined): Promise<PlanoDto[]> {
     const planos = await this.repository.pesquisar(busca);
     return planos.map(converterParaDto);
@@ -86,6 +94,20 @@ export class PlanosAssinaturaService {
       preco: dto.preco,
       servicoIds: dto.servicoIds,
     });
+  }
+
+  private async mudarStatus(
+    id: string,
+    status: StatusCadastro,
+    registro: string,
+  ): Promise<PlanoDto> {
+    const atual = await this.obter(id);
+    if (atual.status === status) {
+      return converterParaDto(atual);
+    }
+    const plano = await this.repository.alterarStatus(id, status);
+    this.logger.log(registro, { planoId: plano.id });
+    return converterParaDto(plano);
   }
 
   private async obter(id: string): Promise<PlanoCompleto> {
