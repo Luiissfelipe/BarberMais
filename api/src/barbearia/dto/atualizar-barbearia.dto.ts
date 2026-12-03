@@ -10,11 +10,11 @@ import {
   IsOptional,
   IsString,
   Matches,
-  MaxLength,
   ValidateNested,
 } from 'class-validator';
 import { msge } from '../../common/mensagens/mensagens.js';
 import {
+  MaximoDeCaracteres,
   SEM_CARACTERE_DE_CONTROLE,
   aparar,
   textoObrigatorio,
@@ -45,7 +45,7 @@ export class AtualizarBarbeariaDto {
   @Transform(aparar)
   @IsOptional()
   @IsString()
-  @MaxLength(40)
+  @MaximoDeCaracteres(40)
   @Matches(SEM_CARACTERE_DE_CONTROLE)
   complemento?: string | null;
 
