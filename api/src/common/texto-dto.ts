@@ -17,7 +17,7 @@ export function MaximoDeCaracteres(maximo: number) {
     name: 'maximoDeCaracteres',
     validator: {
       validate: (valor: unknown) =>
-        typeof valor === 'string' && [...valor].length <= maximo,
+        typeof valor === 'string' && Array.from(valor).length <= maximo,
     },
   });
 }
