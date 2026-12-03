@@ -187,6 +187,17 @@ Recebe `email` e `senha` e devolve a sessão do Supabase como está (`access_tok
 - **Sem `RegistroOperacao` em incluir e alterar**: não são operações sensíveis. Log `log`: `Cliente cadastrado` (com `clienteId` e `codigo`) e `Cliente alterado` (só com `clienteId`); nunca nome ou telefone.
 - **`dataAceitePolitica`**: a coluna existe e fica sempre nula (Política de Privacidade adiada).
 
+## Planos de assinatura (`/planos-assinatura`)
+
+- **Rotas**: `POST /planos-assinatura` (`201`) e `PUT /planos-assinatura/:id` (só Administrador; Profissional recebe `403` `MSGE-47`); `GET /planos-assinatura?busca=` e `GET /planos-assinatura/:id` (Administrador e Profissional). Não há rota pública. As mensagens de sucesso (MSGS-16 e 17) ficam no front.
+- **Corpo** (`POST` e `PUT`, os três obrigatórios): `{ "nome": "Plano Corte", "preco": 79.9, "servicoIds": ["<uuid>"] }`. Nome em branco → `400` `MSGE-24`; preço ausente, zero, negativo, com mais de duas casas ou acima de 999999,99 → `400` `MSGE-21`; `servicoIds` ausente, vazio ou que não é lista → `400` `MSGE-25`; nome repetido, sem diferenciar maiúsculas, minúsculas e acentos → `409` `MSGE-26`. `periodicidade`, `status`, `codigo` e `id` não podem ser enviados (`CAMPO_NAO_PERMITIDO`).
+- **Serviços inclusos**: só entram serviços ativos. Na alteração, um serviço inativo que **já estava no plano** pode ser mantido ou retirado; um inativo que o plano não tem não entra (nem de volta, depois de retirado). Id repetido, malformado, inexistente ou inativo novo → `400` `CAMPO_INVALIDO` no campo `servicoIds` (a documentação não tem mensagem). Inativar um serviço não altera os planos.
+- **Resposta** (`PlanoDto`): `id`, `codigo`, `nome`, `periodicidade` (sempre `Mensal`, preenchida pelo banco), `preco`, `status` (nasce `ATIVO`) e `servicos` (`id`, `codigo`, `nome`, `status`, em ordem de código; o `status` serve para marcar o inativo).
+- **Alteração**: a linha do plano é travada na transação, então duas alterações simultâneas se aplicam uma depois da outra, cada uma inteira, e a segunda valida os serviços sobre o que a primeira deixou. Plano inexistente → `404` `NAO_ENCONTRADO`.
+- **Pesquisa** (`busca`, até 60 caracteres): igual à dos serviços; sem resultado `200` com lista vazia (a MSGE-27 é do front).
+- **Código sequencial e nome único**: identity `GENERATED ALWAYS`, como em serviços, e índice `PlanoAssinatura_nome_normalizado_key` sobre o nome sem caixa e sem acento, que decide as corridas. Os dois trechos da migration são escritos à mão (sem drift). Uma gravação que falha deixa um buraco na sequência.
+- **Sem `RegistroOperacao`** (o RNF-11 não lista planos). Log `log`: `Plano cadastrado` (`planoId`, `codigo`) e `Plano alterado` (`planoId`).
+
 ## Transações e registro de operações (RNF-11)
 
 - As transações usam `nestjs-cls` com o adaptador do Prisma. O service abre a transação com `@Transactional()` e os repositories usam o `TransactionHost` (`txHost.tx`) em vez do `PrismaService`; no construtor, `@Inject(TransactionHost) private readonly txHost: TransacaoHost`, com o tipo `TransacaoHost` de `src/database/transacao-host.ts` (o `@Inject` é necessário porque o tipo é um alias): assim tudo que o service grava, inclusive o registro da operação, entra na mesma transação. Se o método lançar um erro, tudo é desfeito. Nunca use `prisma.$transaction` direto. O prazo de qualquer transação é de 15 s (`defaultTxOptions` no `app.module.ts`; o padrão do Prisma, 5 s, é menor que o prazo de 10 s das chamadas ao Supabase). Ao travar várias linhas na mesma transação, use sempre a mesma ordem (em profissionais: `Usuario` e depois `Profissional`). Uma operação atômica que é só do repository (travar a linha, apagar e regravar, sem regra de negócio no meio) pode abrir a própria transação com `txHost.withTransaction`, que se junta à do service se houver uma (propagação `REQUIRED`).
@@ -242,8 +253,8 @@ src/
 ├─ servicos/               cadastro, listagem e pesquisa de serviços (`/servicos`)
 ├─ profissionais/          cadastro com conta de acesso e horários (`/profissionais`)
 ├─ clientes/               cadastro, alteração, bloqueio, liberação, exclusão (anonimização), listagem e pesquisa de clientes (`/clientes`)
-├─ instalacao/             comando que instala o Administrador (fora da API HTTP)
-└─ <modulo>/               um por área: planos-assinatura [a criar]
+├─ planos-assinatura/      planos com serviços inclusos (`/planos-assinatura`)
+└─ instalacao/             comando que instala o Administrador (fora da API HTTP)
 ```
 
 ## Camadas (RNF-13)

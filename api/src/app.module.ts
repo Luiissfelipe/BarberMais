@@ -11,6 +11,7 @@ import { FiltroExcecoes } from './common/erros/filtro-excecoes.js';
 import { validarVariaveisAmbiente } from './config/env.validation.js';
 import { DatabaseModule } from './database/database.module.js';
 import { PrismaService } from './database/prisma.service.js';
+import { PlanosAssinaturaModule } from './planos-assinatura/planos-assinatura.module.js';
 import { ProfissionaisModule } from './profissionais/profissionais.module.js';
 import { RegistroOperacaoModule } from './registro-operacao/registro-operacao.module.js';
 import { ServicosModule } from './servicos/servicos.module.js';
@@ -40,6 +41,7 @@ import { ServicosModule } from './servicos/servicos.module.js';
     ServicosModule,
     ProfissionaisModule,
     ClientesModule,
+    PlanosAssinaturaModule,
   ],
   providers: [{ provide: APP_FILTER, useClass: FiltroExcecoes }],
 })
