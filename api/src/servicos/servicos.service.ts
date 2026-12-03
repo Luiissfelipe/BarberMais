@@ -2,14 +2,14 @@ import { Injectable, Logger } from '@nestjs/common';
 import { ErroDeNegocio } from '../common/erros/erro-de-negocio.js';
 import { Mensagens } from '../common/mensagens/mensagens.js';
 import { MensagensTecnicas } from '../common/mensagens/mensagens-tecnicas.js';
-import type { Servico } from '../generated/prisma/client.js';
 import { StatusCadastro } from '../generated/prisma/enums.js';
 import type { DadosServicoDto } from './dto/dados-servico.dto.js';
 import type { ServicoPublicoDto } from './dto/servico-publico.dto.js';
 import type { ServicoDto } from './dto/servico.dto.js';
 import { ServicosRepository } from './servicos.repository.js';
+import type { ServicoDoPainel } from './servicos.repository.js';
 
-function converterParaDto(servico: Servico): ServicoDto {
+function converterParaDto(servico: ServicoDoPainel): ServicoDto {
   return {
     id: servico.id,
     codigo: servico.codigo,
@@ -17,6 +17,7 @@ function converterParaDto(servico: Servico): ServicoDto {
     duracaoMin: servico.duracaoMin,
     preco: servico.preco.toNumber(),
     status: servico.status,
+    planosAtivos: servico._count.planos,
   };
 }
 
@@ -83,7 +84,7 @@ export class ServicosService {
     return converterParaDto(await this.obter(id));
   }
 
-  private async obter(id: string): Promise<Servico> {
+  private async obter(id: string): Promise<ServicoDoPainel> {
     const servico = await this.repository.buscarPorId(id);
     if (!servico) {
       throw new ErroDeNegocio(MensagensTecnicas.NAO_ENCONTRADO);

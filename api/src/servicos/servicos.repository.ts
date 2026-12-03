@@ -8,6 +8,18 @@ import { Prisma } from '../generated/prisma/client.js';
 import type { Servico } from '../generated/prisma/client.js';
 import { StatusCadastro } from '../generated/prisma/enums.js';
 
+const COM_PLANOS_ATIVOS = {
+  _count: {
+    select: {
+      planos: { where: { planoAssinatura: { status: StatusCadastro.ATIVO } } },
+    },
+  },
+} satisfies Prisma.ServicoInclude;
+
+export type ServicoDoPainel = Prisma.ServicoGetPayload<{
+  include: typeof COM_PLANOS_ATIVOS;
+}>;
+
 export interface DadosDoServico {
   nome: string;
   duracaoMin: number;
@@ -20,20 +32,31 @@ export class ServicosRepository {
     @Inject(TransactionHost) private readonly txHost: TransacaoHost,
   ) {}
 
-  criar(dados: DadosDoServico): Promise<Servico> {
+  criar(dados: DadosDoServico): Promise<ServicoDoPainel> {
     return this.traduzirNomeRepetido(
-      this.txHost.tx.servico.create({ data: dados }),
+      this.txHost.tx.servico.create({
+        data: dados,
+        include: COM_PLANOS_ATIVOS,
+      }),
     );
   }
 
-  atualizar(id: string, dados: DadosDoServico): Promise<Servico> {
+  atualizar(id: string, dados: DadosDoServico): Promise<ServicoDoPainel> {
     return this.traduzirNomeRepetido(
-      this.txHost.tx.servico.update({ where: { id }, data: dados }),
+      this.txHost.tx.servico.update({
+        where: { id },
+        data: dados,
+        include: COM_PLANOS_ATIVOS,
+      }),
     );
   }
 
-  alterarStatus(id: string, status: StatusCadastro): Promise<Servico> {
-    return this.txHost.tx.servico.update({ where: { id }, data: { status } });
+  alterarStatus(id: string, status: StatusCadastro): Promise<ServicoDoPainel> {
+    return this.txHost.tx.servico.update({
+      where: { id },
+      data: { status },
+      include: COM_PLANOS_ATIVOS,
+    });
   }
 
   async existeNome(nome: string, exceto?: string): Promise<boolean> {
@@ -48,8 +71,11 @@ export class ServicosRepository {
     return encontrados.length > 0;
   }
 
-  buscarPorId(id: string): Promise<Servico | null> {
-    return this.txHost.tx.servico.findUnique({ where: { id } });
+  buscarPorId(id: string): Promise<ServicoDoPainel | null> {
+    return this.txHost.tx.servico.findUnique({
+      where: { id },
+      include: COM_PLANOS_ATIVOS,
+    });
   }
 
   listarAtivos(): Promise<Servico[]> {
@@ -59,9 +85,12 @@ export class ServicosRepository {
     });
   }
 
-  async pesquisar(busca: string | undefined): Promise<Servico[]> {
+  async pesquisar(busca: string | undefined): Promise<ServicoDoPainel[]> {
     if (!busca) {
-      return this.txHost.tx.servico.findMany({ orderBy: { codigo: 'asc' } });
+      return this.txHost.tx.servico.findMany({
+        include: COM_PLANOS_ATIVOS,
+        orderBy: { codigo: 'asc' },
+      });
     }
     const ids = await this.txHost.tx.$queryRaw<{ id: string }[]>`
       SELECT "id"
@@ -70,13 +99,14 @@ export class ServicosRepository {
     `;
     return this.txHost.tx.servico.findMany({
       where: { id: { in: ids.map(({ id }) => id) } },
+      include: COM_PLANOS_ATIVOS,
       orderBy: { codigo: 'asc' },
     });
   }
 
   private async traduzirNomeRepetido(
-    operacao: Promise<Servico>,
-  ): Promise<Servico> {
+    operacao: Promise<ServicoDoPainel>,
+  ): Promise<ServicoDoPainel> {
     try {
       return await operacao;
     } catch (erro) {
