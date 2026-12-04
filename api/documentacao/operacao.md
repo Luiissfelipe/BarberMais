@@ -1,10 +1,12 @@
 # Operação
 
-Detalhes do Docker e do banco, e cuidados na implantação e na restauração. Volta para o [README](../README.md).
+Detalhes do Docker e do banco, cuidados na implantação, logs, backup e restauração. Volta para o [README](../README.md).
 
 - [Detalhes do Docker](#detalhes-do-docker)
 - [Banco de dados (Prisma 7)](#banco-de-dados-prisma-7)
 - [Configuração do Supabase na implantação](#configuração-do-supabase-na-implantação)
+- [Retenção dos logs](#retenção-dos-logs)
+- [Backup e restauração](#backup-e-restauração)
 - [Depois de restaurar um backup](#depois-de-restaurar-um-backup)
 
 ## Detalhes do Docker
@@ -36,6 +38,36 @@ npx prisma migrate deploy
 
 O `POST /auth/login` e o `MSGE-49` só valem para quem passa pela API. No painel do Supabase, manter o cadastro público (signup) e o login anônimo desligados (estado em 01/12/2026, conferido em `/auth/v1/settings`) e não configurar SMTP próprio sem reavaliar o risco (a redefinição é só pelo Administrador, RF-01.E3; `/recover` e `/otp` não podem ser desligados no painel); senão quem tem a chave publicável pode tentar senhas direto no Supabase sem o bloqueio de 5 tentativas e, errando o e-mail do cadastro, o dono do endereço errado poderia pedir um link de acesso.
 
+O tempo de vida do token de acesso ("JWT expiry") do projeto é de 900 segundos (o padrão do Supabase é 3600): é o máximo que um token continua aceito pela API depois de a sessão ser encerrada. Um projeto novo precisa do mesmo ajuste.
+
+## Retenção dos logs
+
+A API escreve só na saída padrão. No Docker Compose os logs ficam com o contêiner, sem rotação, e somem quando ele é recriado. Guardar os registros de erro por 90 dias (RNF-19) depende de para onde a hospedagem enviar essa saída, o que ainda não foi decidido.
+
+## Backup e restauração
+
+O backup é manual (RNF-08): fazer um por dia, guardar fora do servidor, com a data no nome, e manter 7 dias. O arquivo contém dados pessoais: guarde-o em local protegido e **fora do repositório**. Os comandos gravam dentro do contêiner e copiam o arquivo para fora, porque o `>` do PowerShell do Windows corrompe arquivo binário.
+
+```bash
+docker compose exec postgres pg_dump -U <POSTGRES_USER> -d <POSTGRES_DB> -Fc -f /tmp/barbermais.dump
+docker compose cp postgres:/tmp/barbermais.dump <pasta>/barbermais-AAAA-MM-DD.dump
+docker compose exec postgres rm /tmp/barbermais.dump
+```
+
+A restauração é sempre num banco novo, com a API parada:
+
+```bash
+docker compose stop api
+docker compose cp <pasta>/barbermais-AAAA-MM-DD.dump postgres:/tmp/barbermais.dump
+docker compose exec postgres createdb -U <POSTGRES_USER> barbermais_restaurado
+docker compose exec postgres pg_restore -U <POSTGRES_USER> -d barbermais_restaurado --exit-on-error /tmp/barbermais.dump
+docker compose exec postgres rm /tmp/barbermais.dump
+```
+
+Depois, ainda com a API parada, [reaplique as exclusões](#depois-de-restaurar-um-backup) no banco restaurado (`docker compose exec postgres psql -U <POSTGRES_USER> -d barbermais_restaurado`), aponte `POSTGRES_DB` e `DATABASE_URL` do `.env` para ele e suba com `docker compose up -d`. O banco anterior continua no volume, com os dados, até ser apagado.
+
+As contas de acesso ficam no Supabase e não entram no backup. Depois de restaurar uma cópia antiga, um profissional cadastrado depois dela fica com conta no Supabase sem cadastro na API (e o e-mail preso até a conta ser apagada no painel), e um e-mail trocado depois dela fica diferente nos dois lados.
+
 ## Depois de restaurar um backup
 
-O registro `EXCLUSAO_CLIENTE` (só ids, sem dado pessoal) está no mesmo banco do backup, então um backup **mais antigo que a exclusão também perde o registro**. Para não trazer de volta dados já excluídos, exporte e guarde fora do banco, **a cada exclusão** (uma lista só a cada backup deixa de fora as exclusões posteriores a ele), os ids excluídos com data e responsável (`SELECT "idItem", "dataHora", "responsavelId" FROM "RegistroOperacao" WHERE "operacao" = 'EXCLUSAO_CLIENTE'`, sem dado pessoal) e, depois de restaurar, reaplique: `UPDATE "Cliente" SET "nome" = 'Cliente anonimizado', "telefone" = 'anon-' || "codigo", "anonimizado" = true WHERE "anonimizado" = false AND "id" IN (<ids da lista>)`. **Mantenha a API parada entre restaurar e reaplicar** (senão os dados voltam a ser servidos). Para recompor a auditoria perdida, reinsira os registros com `INSERT INTO "RegistroOperacao" ("operacao", "entidade", "idItem", "dataHora", "responsavelId") ...` (o gatilho só bloqueia `UPDATE`, `DELETE` e `TRUNCATE`). Se a lista estiver vazia, pule o comando (`IN ()` é erro de sintaxe). A data da solicitação não é restaurada por esse comando. Não há rotina automática (backup manual, fora do semestre).
+O registro `EXCLUSAO_CLIENTE` (só ids, sem dado pessoal) está no mesmo banco do backup, então um backup **mais antigo que a exclusão também perde o registro**. Para não trazer de volta dados já excluídos, exporte e guarde fora do banco, **a cada exclusão** (uma lista só a cada backup deixa de fora as exclusões posteriores a ele), os ids excluídos com data e responsável (`SELECT "idItem", "dataHora", "responsavelId" FROM "RegistroOperacao" WHERE "operacao" = 'EXCLUSAO_CLIENTE'`, sem dado pessoal) e, depois de restaurar, reaplique: `UPDATE "Cliente" SET "nome" = 'Cliente anonimizado', "telefone" = 'anon-' || "codigo", "anonimizado" = true WHERE "anonimizado" = false AND "id" IN (<ids da lista>)`. **Mantenha a API parada entre restaurar e reaplicar** (senão os dados voltam a ser servidos). Para recompor a auditoria perdida, reinsira os registros com `INSERT INTO "RegistroOperacao" ("operacao", "entidade", "idItem", "dataHora", "responsavelId") ...` (o gatilho só bloqueia `UPDATE`, `DELETE` e `TRUNCATE`). Se a lista estiver vazia, pule o comando (`IN ()` é erro de sintaxe). A data da solicitação não é restaurada por esse comando. Não há rotina automática: o backup e a reaplicação são manuais.
