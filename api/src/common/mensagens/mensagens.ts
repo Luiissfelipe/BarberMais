@@ -189,6 +189,12 @@ export const Mensagens = {
       `Informe os horários de ${dia} no formato HH:MM, em intervalos de 15 minutos.`,
     ),
   MSGE_54: mensagem('MSGE-54', 403, 'Troque a senha para continuar.'),
+  MSGE_55: (campo: string, maximo: number) =>
+    mensagem(
+      'MSGE-55',
+      400,
+      `O campo ${campo} aceita no máximo ${maximo} caracteres.`,
+    ),
   MSGE_56: mensagem(
     'MSGE-56',
     404,
@@ -212,6 +218,18 @@ export type CodigoMsge = {
 
 export function msge(codigo: CodigoMsge): CodigoMsge {
   return codigo;
+}
+
+export interface ContextoDeValidacao {
+  mensagem: EntradaMensagem;
+}
+
+/** Entrega ao pipe de validação uma mensagem já preenchida com variáveis. */
+export function msgePreenchida(mensagem: EntradaMensagem): {
+  message: string;
+  context: ContextoDeValidacao;
+} {
+  return { message: mensagem.codigo, context: { mensagem } };
 }
 
 const mensagensFixas: EntradaMensagem[] = Object.values(Mensagens).filter(
