@@ -62,6 +62,10 @@ export class AuthController {
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Trocar a própria senha' })
   @ApiNoContentResponse({ description: 'Senha trocada' })
+  @ApiTooManyRequestsResponse({
+    description: 'Conta bloqueada por excesso de tentativas (MSGE-40)',
+    type: RespostaErroDto,
+  })
   @ApiServiceUnavailableResponse({
     description: 'Serviço de autenticação indisponível (MSGE-57)',
     type: RespostaErroDto,

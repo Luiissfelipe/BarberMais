@@ -121,17 +121,7 @@ export class AuthService {
     dto: TrocarSenhaDto,
     ip: string | undefined,
   ): Promise<void> {
-    const confere = await this.executarNoSupabase(
-      usuario.id,
-      'conferir senha',
-      () => this.supabase.verificarSenha(usuario.email, dto.senhaAtual, ip),
-    );
-    if (!confere) {
-      this.logger.warn('Troca de senha recusada: senha atual incorreta', {
-        usuarioId: usuario.id,
-      });
-      throw new ErroDeNegocio(Mensagens.MSGE_44);
-    }
+    await this.conferirSenhaAtual(usuario, dto.senhaAtual, ip);
     if (dto.novaSenha === dto.senhaAtual) {
       throw new ErroDeNegocio(Mensagens.MSGE_45);
     }
@@ -176,6 +166,38 @@ export class AuthService {
       await this.repository.buscarMinutosDeBloqueioRestantes(usuarioId);
     this.logger.warn(avisoDeBloqueio, { usuarioId, minutos });
     throw new ErroDeNegocio(Mensagens.MSGE_40(minutos));
+  }
+
+  // Confere a senha atual; só a senha errada permanece contada no bloqueio
+  private async conferirSenhaAtual(
+    usuario: UsuarioAutenticado,
+    senhaAtual: string,
+    ip: string | undefined,
+  ): Promise<void> {
+    const tentativa = await this.reservarTentativa(
+      usuario.id,
+      'Troca de senha recusada: conta bloqueada',
+    );
+    let confere: boolean;
+    try {
+      confere = await this.executarNoSupabase(
+        usuario.id,
+        'conferir senha',
+        () => this.supabase.verificarSenha(usuario.email, senhaAtual, ip),
+      );
+    } catch (erro) {
+      await this.repository.devolverTentativa(usuario.id);
+      throw erro;
+    }
+    if (!confere) {
+      throw this.recusarSenhaErrada(
+        usuario.id,
+        tentativa,
+        'Troca de senha recusada: senha atual incorreta',
+        Mensagens.MSGE_44,
+      );
+    }
+    await this.repository.devolverTentativa(usuario.id);
   }
 
   private async executarNoSupabase<T>(
