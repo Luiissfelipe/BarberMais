@@ -8,9 +8,7 @@ import {
   MinLength,
 } from 'class-validator';
 import { msge } from '../../common/mensagens/mensagens.js';
-
-const SENHA_MINIMA = 8;
-const SENHA_MAXIMA = 64;
+import { SENHA_MAXIMA, SENHA_MINIMA } from '../../common/senha.js';
 
 export class RedefinirSenhaDto {
   @ApiProperty({

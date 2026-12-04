@@ -2,7 +2,6 @@ import { Inject, Injectable } from '@nestjs/common';
 import { TransactionHost } from '@nestjs-cls/transactional';
 import { ErroDeNegocio } from '../common/erros/erro-de-negocio.js';
 import { Mensagens } from '../common/mensagens/mensagens.js';
-import { MensagensTecnicas } from '../common/mensagens/mensagens-tecnicas.js';
 import { condicaoNomeOuCodigo } from '../database/condicao-pesquisa.js';
 import type { TransacaoHost } from '../database/transacao-host.js';
 import { Prisma } from '../generated/prisma/client.js';
@@ -112,7 +111,7 @@ export class ClientesRepository {
           throw new ErroDeNegocio(Mensagens.MSGE_15);
         }
         if (erro.code === 'P2025') {
-          throw new ErroDeNegocio(MensagensTecnicas.NAO_ENCONTRADO);
+          throw new ErroDeNegocio(Mensagens.MSGE_56);
         }
       }
       throw erro;

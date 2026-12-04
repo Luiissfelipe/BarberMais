@@ -3,7 +3,6 @@ import { Transactional } from '@nestjs-cls/transactional';
 import { ehDataReal, hojeEmBrasilia } from '../common/data-civil.js';
 import { ErroDeNegocio } from '../common/erros/erro-de-negocio.js';
 import { Mensagens } from '../common/mensagens/mensagens.js';
-import { MensagensTecnicas } from '../common/mensagens/mensagens-tecnicas.js';
 import type { Cliente } from '../generated/prisma/client.js';
 import { StatusCliente } from '../generated/prisma/enums.js';
 import { Entidade, Operacao, Origem } from '../registro-operacao/operacao.js';
@@ -158,7 +157,7 @@ export class ClientesService {
       dataSolicitacao,
     });
     if (!anonimizado) {
-      throw new ErroDeNegocio(MensagensTecnicas.NAO_ENCONTRADO);
+      throw new ErroDeNegocio(Mensagens.MSGE_56);
     }
     await this.registroOperacao.registrar({
       origem: Origem.Usuario,
@@ -171,7 +170,7 @@ export class ClientesService {
   private async obter(id: string): Promise<Cliente> {
     const cliente = await this.repository.buscarPorId(id);
     if (!cliente) {
-      throw new ErroDeNegocio(MensagensTecnicas.NAO_ENCONTRADO);
+      throw new ErroDeNegocio(Mensagens.MSGE_56);
     }
     return cliente;
   }

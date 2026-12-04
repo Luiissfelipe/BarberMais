@@ -40,6 +40,36 @@ export class BarbeariaRepository {
     return this.txHost.tx.barbearia.findFirst({ include: COM_HORARIOS });
   }
 
+  // Trava a barbearia contra outra alteração e contra a gravação de horários de profissional
+  async travarParaAlteracao(): Promise<void> {
+    await this.txHost.tx.$queryRaw`SELECT 1 FROM "Barbearia" FOR UPDATE`;
+  }
+
+  // Impede a alteração da barbearia até o fim da transação, sem bloquear outras leituras
+  async travarParaLeitura(): Promise<void> {
+    await this.txHost.tx.$queryRaw`SELECT 1 FROM "Barbearia" FOR SHARE`;
+  }
+
+  // Conta os profissionais com atendimento em dia fechado ou fora da abertura e do fechamento
+  contarProfissionaisFora(horarios: NovoHorario[]): Promise<number> {
+    const fora = horarios.map(
+      ({
+        diaSemana,
+        abertura,
+        fechamento,
+      }): Prisma.HorarioAtendimentoWhereInput =>
+        abertura && fechamento
+          ? {
+              diaSemana,
+              OR: [{ inicio: { lt: abertura } }, { fim: { gt: fechamento } }],
+            }
+          : { diaSemana },
+    );
+    return this.txHost.tx.profissional.count({
+      where: { horarios: { some: { OR: fora } } },
+    });
+  }
+
   atualizar(
     id: string,
     dados: NovosDadosBarbearia,

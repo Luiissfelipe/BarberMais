@@ -1,23 +1,20 @@
 import { Injectable, Logger } from '@nestjs/common';
+import { Propagation, Transactional } from '@nestjs-cls/transactional';
 import { ErroDeNegocio } from '../common/erros/erro-de-negocio.js';
+import { horarioValido } from '../common/horario.js';
 import { Mensagens } from '../common/mensagens/mensagens.js';
 import { MensagensTecnicas } from '../common/mensagens/mensagens-tecnicas.js';
 import { BarbeariaRepository } from './barbearia.repository.js';
 import type {
   BarbeariaComHorarios,
   NovoHorario,
+  NovosDadosBarbearia,
 } from './barbearia.repository.js';
 import { DIAS_DA_SEMANA, nomeDoDia, posicaoDoDia } from './dias-semana.js';
 import type { AtualizarBarbeariaDto } from './dto/atualizar-barbearia.dto.js';
 import type { BarbeariaDto } from './dto/barbearia.dto.js';
 import type { HorarioFuncionamentoDto } from './dto/horario-funcionamento.dto.js';
 import { ErroBarbeariaAusente } from './erro-barbearia-ausente.js';
-
-const HORARIO_VALIDO = /^([01]\d|2[0-3]):(00|15|30|45)$/;
-
-function horarioValido(valor: string | null | undefined): valor is string {
-  return typeof valor === 'string' && HORARIO_VALIDO.test(valor);
-}
 
 function formatarCep(cep: string): string {
   return `${cep.slice(0, 5)}-${cep.slice(5)}`;
@@ -51,10 +48,16 @@ export class BarbeariaService {
     return converterParaDto(await this.obter());
   }
 
+  // Funcionamento vigente, que não muda até o fim da transação de quem chama
+  @Transactional(Propagation.Mandatory)
+  async travarFuncionamento(): Promise<BarbeariaDto['horarios']> {
+    await this.repository.travarParaLeitura();
+    return (await this.consultar()).horarios;
+  }
+
   async atualizar(dto: AtualizarBarbeariaDto): Promise<BarbeariaDto> {
     const horarios = this.validarHorarios(dto.horarios);
-    const atual = await this.obter();
-    const atualizada = await this.repository.atualizar(atual.id, {
+    const atualizada = await this.gravar({
       cep: dto.cep.replace('-', ''),
       logradouro: dto.logradouro,
       numero: dto.numero,
@@ -68,6 +71,19 @@ export class BarbeariaService {
       barbeariaId: atualizada.id,
     });
     return converterParaDto(atualizada);
+  }
+
+  @Transactional()
+  private async gravar(
+    dados: NovosDadosBarbearia,
+  ): Promise<BarbeariaComHorarios> {
+    await this.repository.travarParaAlteracao();
+    const fora = await this.repository.contarProfissionaisFora(dados.horarios);
+    if (fora > 0) {
+      throw new ErroDeNegocio(Mensagens.MSGE_58(fora));
+    }
+    const atual = await this.obter();
+    return this.repository.atualizar(atual.id, dados);
   }
 
   private async obter(): Promise<BarbeariaComHorarios> {
@@ -94,8 +110,11 @@ export class BarbeariaService {
         return { diaSemana, aberto, abertura: null, fechamento: null };
       }
       const nome = nomeDoDia(diaSemana);
-      if (!horarioValido(abertura) || !horarioValido(fechamento)) {
+      if (!abertura || !fechamento) {
         throw new ErroDeNegocio(Mensagens.MSGE_34(nome));
+      }
+      if (!horarioValido(abertura) || !horarioValido(fechamento)) {
+        throw new ErroDeNegocio(Mensagens.MSGE_53(nome));
       }
       if (fechamento <= abertura) {
         throw new ErroDeNegocio(Mensagens.MSGE_35(nome));

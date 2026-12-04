@@ -55,11 +55,13 @@ Não configure SMTP próprio sem reavaliar o risco. Por que o cadastro público 
 
 A conta do Administrador não tem rota de cadastro: é criada na instalação.
 
-1. Preencha `ADMIN_EMAIL`, `ADMIN_SENHA` (8 ou mais caracteres) e `ADMIN_NOME` no `.env`, com o banco no ar e as migrations aplicadas.
+1. Preencha `ADMIN_EMAIL`, `ADMIN_SENHA` (de 8 a 64 caracteres, ver o aviso abaixo) e `ADMIN_NOME` no `.env`, com o banco no ar e as migrations aplicadas.
 2. Rode `npm run instalar:administrador` (ou, no Docker, `docker compose run --rm api node dist/instalacao/instalar-administrador.js`).
 3. Apague a linha `ADMIN_SENHA` do `.env` (a linha inteira, não só o valor).
 
-O comando cria a conta no Supabase (e-mail já confirmado) e a linha em `Usuario` com o mesmo `id` e `administrador = true`. Pode ser rodado de novo: se o Administrador já existe, só confere que o `id` do banco é o da conta no Supabase (precisa só de `ADMIN_EMAIL`) e registra isso. Se a conta existe no Supabase mas não há linha no banco (execução interrompida, ou conta criada por outra pessoa antes), reaproveita a conta **e redefine a senha para `ADMIN_SENHA`**, para que uma senha escolhida por terceiros não valha. Se o e-mail pertencer a um usuário que não é Administrador, ou o `id` do banco não bater com o do Supabase, falha sem alterar nada. O log traz só identificadores.
+O comando cria a conta no Supabase (e-mail já confirmado) e a linha em `Usuario` com o mesmo `id` e `administrador = true`. Pode ser rodado de novo: se o Administrador já existe, só confere que o `id` do banco é o da conta no Supabase (precisa só de `ADMIN_EMAIL`) e registra isso. Há um só Administrador: se já existe um com outro e-mail, o comando falha com código 1, sem chamar o Supabase e sem criar nada. Sem Administrador no banco, se a conta existe no Supabase mas não há linha no banco (execução interrompida, ou conta criada por outra pessoa antes), reaproveita a conta **e redefine a senha para `ADMIN_SENHA`**, para que uma senha escolhida por terceiros não valha. Se o e-mail pertencer a um usuário que não é Administrador, ou o `id` do banco não bater com o do Supabase, falha sem alterar nada. O log traz só identificadores.
+
+**Use na `ADMIN_SENHA` no máximo 64 caracteres.** O comando só confere o mínimo de 8. Com mais de 64, o login funciona, mas o `POST /auth/trocar-senha` recusa a senha atual (`400` `MSGE-55`), e a redefinição pela tela de profissionais recusa o Administrador (`MSGE-51`). Para sair desse estado, siga [Recuperar o acesso do Administrador](documentacao/operacao.md#recuperar-o-acesso-do-administrador).
 
 ## Variáveis de ambiente (RNF-14)
 
@@ -76,7 +78,7 @@ A API valida as variáveis ao subir (`src/config/env.validation.ts`). Todas as q
 | `SUPABASE_URL` | `https://<projeto>.supabase.co` | URL do projeto Supabase |
 | `SUPABASE_SECRET_KEY` | `sb_secret_...` | Chave secreta do Supabase (só no servidor, nunca no front nem no git) |
 | `CORS_ORIGENS` | origens `http(s)://host[:porta]` separadas por vírgula, sem barra no fim | Opcional. Origens do front liberadas no CORS (a resposta expõe `x-request-id`). Vazia ou ausente: nenhuma origem liberada; nunca `*` |
-| `ADMIN_EMAIL`, `ADMIN_SENHA`, `ADMIN_NOME` | e-mail válido, senha com 8 ou mais caracteres, nome | Opcionais (valor vazio vale como ausente). Usadas só por `npm run instalar:administrador`. A senha só com letras e números (no Docker, `$` e `#` mudam a senha sem aviso, como em `POSTGRES_PASSWORD`). Apague a linha `ADMIN_SENHA` do `.env` depois de instalar |
+| `ADMIN_EMAIL`, `ADMIN_SENHA`, `ADMIN_NOME` | e-mail válido, senha com 8 ou mais caracteres (use até 64), nome | Opcionais (valor vazio vale como ausente). Usadas só por `npm run instalar:administrador`. A senha só com letras e números (no Docker, `$` e `#` mudam a senha sem aviso, como em `POSTGRES_PASSWORD`). Apague a linha `ADMIN_SENHA` do `.env` depois de instalar |
 
 No `.env`, `DATABASE_URL` aponta para `localhost`, para a API e o Prisma rodando na sua máquina. No Docker, o Compose a substitui por uma URL montada com `POSTGRES_*` e o host `postgres`. O Compose monta essa URL com a senha como ela está no `.env`, sem codificar, e `/`, `#` e `?` quebram a URL (o `migrate` sai com erro 1), enquanto o `$` é interpretado pelo próprio Compose e a senha muda sem aviso. Por isso use uma senha só com letras e números, por exemplo `openssl rand -hex 24`. Mantenha `DATABASE_URL` (a do `.env`, usada fora do Docker) e `POSTGRES_*` com os mesmos valores.
 

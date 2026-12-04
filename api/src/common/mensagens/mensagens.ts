@@ -20,11 +20,7 @@ export const Mensagens = {
     409,
     'Já existe um profissional cadastrado com este e-mail.',
   ),
-  MSGE_06: mensagem(
-    'MSGE-06',
-    400,
-    'Informe uma senha com no mínimo 8 caracteres.',
-  ),
+  MSGE_06: mensagem('MSGE-06', 400, 'Informe uma senha com 8 a 64 caracteres.'),
   MSGE_07: mensagem(
     'MSGE-07',
     400,
@@ -33,7 +29,7 @@ export const Mensagens = {
   MSGE_08: mensagem(
     'MSGE-08',
     400,
-    'Informe o horário de início e de término de cada dia selecionado, no formato HH:MM, com o término posterior ao início.',
+    'Informe o horário de início e de término de cada dia selecionado, no formato HH:MM, em intervalos de 15 minutos, com o término posterior ao início.',
   ),
   MSGE_09: (dia: string, abertura: string, fechamento: string) =>
     mensagem(
@@ -45,7 +41,7 @@ export const Mensagens = {
     mensagem(
       'MSGE-10',
       400,
-      `Informe o início e o término da pausa de ${dia}, no formato HH:MM, ou deixe os dois campos em branco.`,
+      `Informe o início e o término da pausa de ${dia}, no formato HH:MM, em intervalos de 15 minutos, ou deixe os dois campos em branco.`,
     ),
   MSGE_11: (dia: string) =>
     mensagem(
@@ -174,6 +170,48 @@ export const Mensagens = {
     403,
     'Seu acesso está inativo. Procure o Administrador.',
   ),
+  MSGE_50: (dia: string) =>
+    mensagem(
+      'MSGE-50',
+      400,
+      `A barbearia não funciona em ${dia}. Desmarque este dia de atendimento.`,
+    ),
+  MSGE_51: mensagem(
+    'MSGE-51',
+    400,
+    'Os dados de acesso do Administrador são alterados somente pela equipe de desenvolvimento.',
+  ),
+  MSGE_52: mensagem('MSGE-52', 400, 'Selecione somente serviços ativos.'),
+  MSGE_53: (dia: string) =>
+    mensagem(
+      'MSGE-53',
+      400,
+      `Informe os horários de ${dia} no formato HH:MM, em intervalos de 15 minutos.`,
+    ),
+  MSGE_54: mensagem('MSGE-54', 403, 'Troque a senha para continuar.'),
+  MSGE_55: (campo: string, maximo: number) =>
+    mensagem(
+      'MSGE-55',
+      400,
+      `O campo ${campo} aceita no máximo ${maximo} caracteres.`,
+    ),
+  MSGE_56: mensagem(
+    'MSGE-56',
+    404,
+    'Registro não encontrado. Atualize a listagem e tente novamente.',
+  ),
+  MSGE_57: (status: 500 | 503) =>
+    mensagem(
+      'MSGE-57',
+      status,
+      'Não foi possível concluir a operação. Tente novamente em instantes.',
+    ),
+  MSGE_58: (profissionais: number) =>
+    mensagem(
+      'MSGE-58',
+      422,
+      `Há ${profissionais} profissional(is) com horário de atendimento fora do novo horário de funcionamento. Ajuste o(s) horário(s) antes de salvar.`,
+    ),
 } as const;
 
 export type CodigoMsge = {
@@ -186,6 +224,18 @@ export type CodigoMsge = {
 
 export function msge(codigo: CodigoMsge): CodigoMsge {
   return codigo;
+}
+
+export interface ContextoDeValidacao {
+  mensagem: EntradaMensagem;
+}
+
+/** Entrega ao pipe de validação uma mensagem já preenchida com variáveis. */
+export function msgePreenchida(mensagem: EntradaMensagem): {
+  message: string;
+  context: ContextoDeValidacao;
+} {
+  return { message: mensagem.codigo, context: { mensagem } };
 }
 
 const mensagensFixas: EntradaMensagem[] = Object.values(Mensagens).filter(

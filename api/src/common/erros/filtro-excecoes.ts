@@ -29,10 +29,7 @@ function mensagemPorStatus(status: number | undefined): EntradaMensagem {
   if (status !== undefined && status >= 400 && status < 500) {
     return { ...MensagensTecnicas.REQUISICAO_INVALIDA, status };
   }
-  if (status !== undefined && status >= 500) {
-    return { ...MensagensTecnicas.ERRO_INTERNO, status };
-  }
-  return MensagensTecnicas.ERRO_INTERNO;
+  return Mensagens.MSGE_57(status === 503 ? 503 : 500);
 }
 
 function descrever(excecao: unknown): { resumo: string; pilha?: string } {

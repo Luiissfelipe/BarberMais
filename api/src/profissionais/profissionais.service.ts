@@ -5,9 +5,11 @@ import { BarbeariaService } from '../barbearia/barbearia.service.js';
 import { nomeDoDia, posicaoDoDia } from '../barbearia/dias-semana.js';
 import type { HorarioFuncionamentoRespostaDto } from '../barbearia/dto/horario-funcionamento-resposta.dto.js';
 import { ErroDeNegocio } from '../common/erros/erro-de-negocio.js';
+import { horarioValido } from '../common/horario.js';
 import { Mensagens } from '../common/mensagens/mensagens.js';
 import { MensagensTecnicas } from '../common/mensagens/mensagens-tecnicas.js';
 import { normalizarEmail } from '../common/normalizar-email.js';
+import { excedeBytesDaSenha } from '../common/senha.js';
 import { StatusCadastro } from '../generated/prisma/enums.js';
 import { Entidade, Operacao, Origem } from '../registro-operacao/operacao.js';
 import { RegistroOperacaoService } from '../registro-operacao/registro-operacao.service.js';
@@ -18,7 +20,6 @@ import {
   SupabaseAdminService,
   SupabaseIndisponivel,
 } from '../supabase/supabase-admin.service.js';
-import type { AlterarHorariosDto } from './dto/alterar-horarios.dto.js';
 import type { CadastrarProfissionalDto } from './dto/cadastrar-profissional.dto.js';
 import type { EditarProfissionalDto } from './dto/editar-profissional.dto.js';
 import type { HorarioAtendimentoDto } from './dto/horario-atendimento.dto.js';
@@ -29,7 +30,6 @@ import { ProfissionaisRepository } from './profissionais.repository.js';
 import type {
   DadosDoProfissional,
   NovoHorarioAtendimento,
-  NovosDadosDoProfissional,
   ProfissionalCompleto,
 } from './profissionais.repository.js';
 
@@ -40,13 +40,6 @@ interface EstadoDaTroca {
 interface EstadoDaRedefinicao {
   senhaPossivelmenteAplicada: boolean;
   falhaIncerta: ErroDeNegocio | null;
-}
-
-const SENHA_MAXIMA_EM_BYTES = 72;
-const HORARIO_VALIDO = /^([01]\d|2[0-3]):[0-5]\d$/;
-
-function horarioValido(valor: string | null | undefined): valor is string {
-  return typeof valor === 'string' && HORARIO_VALIDO.test(valor);
 }
 
 function ausente(valor: string | null | undefined): boolean {
@@ -87,13 +80,7 @@ export class ProfissionaisService {
     dto: CadastrarProfissionalDto,
     responsavel: UsuarioAutenticado,
   ): Promise<ProfissionalDto> {
-    const { horarios: funcionamento } = await this.barbearia.consultar();
-    const dados: DadosDoProfissional = {
-      nome: dto.nome,
-      especialidade: dto.especialidade,
-      percentualComissao: dto.percentualComissao,
-      horarios: this.validarHorarios(dto.horarios, funcionamento),
-    };
+    const dados = await this.montarDados(dto);
     const profissional =
       dto.cadastrarAdministrador === true
         ? await this.cadastrarAdministrador(dto, dados, responsavel)
@@ -119,12 +106,13 @@ export class ProfissionaisService {
     dto: EditarProfissionalDto,
   ): Promise<ProfissionalDto> {
     const atual = await this.obter(id);
+    const dados = await this.montarDados(dto);
     const email = normalizarEmail(dto.email);
     if (email === normalizarEmail(atual.usuario.email)) {
-      return this.salvarDados(atual, dto);
+      return this.salvarDados(atual, dados);
     }
     if (atual.usuario.administrador) {
-      throw new ErroDeNegocio(MensagensTecnicas.CAMPO_NAO_PERMITIDO);
+      throw new ErroDeNegocio(Mensagens.MSGE_51);
     }
     if (await this.repository.existeEmail(email, atual.usuarioId)) {
       throw new ErroDeNegocio(Mensagens.MSGE_05);
@@ -132,7 +120,7 @@ export class ProfissionaisService {
     if (dto.confirmarAlteracaoEmail !== true) {
       throw new ErroDeNegocio(MensagensTecnicas.CONFIRMACAO_NECESSARIA);
     }
-    return this.salvarDados(atual, dto, email);
+    return this.salvarDados(atual, dados, email);
   }
 
   inativar(id: string): Promise<ProfissionalDto> {
@@ -154,9 +142,9 @@ export class ProfissionaisService {
   async redefinirSenha(id: string, dto: RedefinirSenhaDto): Promise<void> {
     const atual = await this.obter(id);
     if (atual.usuario.administrador) {
-      throw new ErroDeNegocio(MensagensTecnicas.CAMPO_NAO_PERMITIDO);
+      throw new ErroDeNegocio(Mensagens.MSGE_51);
     }
-    if (Buffer.byteLength(dto.senhaTemporaria) > SENHA_MAXIMA_EM_BYTES) {
+    if (excedeBytesDaSenha(dto.senhaTemporaria)) {
       throw new ErroDeNegocio(Mensagens.MSGE_06);
     }
     if (dto.confirmarRedefinicao !== true) {
@@ -214,12 +202,10 @@ export class ProfissionaisService {
         throw erro;
       }
       if (erro.status === 429) {
-        throw new ErroDeNegocio(MensagensTecnicas.SERVICO_INDISPONIVEL);
+        throw new ErroDeNegocio(Mensagens.MSGE_57(503));
       }
       estado.senhaPossivelmenteAplicada = true;
-      estado.falhaIncerta = new ErroDeNegocio(
-        MensagensTecnicas.SERVICO_INDISPONIVEL,
-      );
+      estado.falhaIncerta = new ErroDeNegocio(Mensagens.MSGE_57(503));
       this.logger.debug('Resultado da senha temporária incerto no Supabase', {
         profissionalId: atual.id,
       });
@@ -231,10 +217,22 @@ export class ProfissionaisService {
     });
   }
 
+  private async montarDados(
+    dto: CadastrarProfissionalDto | EditarProfissionalDto,
+  ): Promise<DadosDoProfissional> {
+    const { horarios: funcionamento } = await this.barbearia.consultar();
+    return {
+      nome: dto.nome,
+      especialidade: dto.especialidade,
+      percentualComissao: dto.percentualComissao,
+      horarios: this.validarHorarios(dto.horarios, funcionamento),
+    };
+  }
+
   private async obter(id: string): Promise<ProfissionalCompleto> {
     const profissional = await this.repository.buscarPorId(id);
     if (!profissional) {
-      throw new ErroDeNegocio(MensagensTecnicas.NAO_ENCONTRADO);
+      throw new ErroDeNegocio(Mensagens.MSGE_56);
     }
     return profissional;
   }
@@ -255,20 +253,17 @@ export class ProfissionaisService {
 
   private async salvarDados(
     atual: ProfissionalCompleto,
-    dto: NovosDadosDoProfissional,
+    dados: DadosDoProfissional,
     novoEmail?: string,
   ): Promise<ProfissionalDto> {
-    const dados = {
-      nome: dto.nome,
-      especialidade: dto.especialidade,
-      percentualComissao: dto.percentualComissao,
-    };
     const profissional = novoEmail
       ? await this.gravarComTrocaDeEmail(atual, dados, novoEmail)
-      : await this.repository.atualizarDados(
-          atual.id,
-          dados,
-          atual.usuario.administrador ? {} : { nome: dto.nome },
+      : await this.gravarComFuncionamento(dados, () =>
+          this.repository.atualizarDados(
+            atual.id,
+            dados,
+            atual.usuario.administrador ? {} : { nome: dados.nome },
+          ),
         );
     this.logger.log('Profissional alterado', {
       profissionalId: profissional.id,
@@ -279,7 +274,7 @@ export class ProfissionaisService {
 
   private async gravarComTrocaDeEmail(
     atual: ProfissionalCompleto,
-    dados: NovosDadosDoProfissional,
+    dados: DadosDoProfissional,
     novoEmail: string,
   ): Promise<ProfissionalCompleto> {
     const estado: EstadoDaTroca = { contaPossivelmenteAlterada: false };
@@ -299,10 +294,11 @@ export class ProfissionaisService {
   @Transactional()
   private async gravarTrocaDeEmail(
     atual: ProfissionalCompleto,
-    dados: NovosDadosDoProfissional,
+    dados: DadosDoProfissional,
     novoEmail: string,
     estado: EstadoDaTroca,
   ): Promise<ProfissionalCompleto> {
+    await this.travarEConferirHorarios(dados);
     const emailVigente = await this.repository.travarEmailDoUsuario(
       atual.usuarioId,
     );
@@ -341,11 +337,11 @@ export class ProfissionaisService {
       return new ErroDeNegocio(Mensagens.MSGE_04);
     }
     if (erro instanceof SupabaseIndisponivel && erro.status === 429) {
-      return new ErroDeNegocio(MensagensTecnicas.SERVICO_INDISPONIVEL);
+      return new ErroDeNegocio(Mensagens.MSGE_57(503));
     }
     estado.contaPossivelmenteAlterada = true;
     if (erro instanceof SupabaseIndisponivel) {
-      return new ErroDeNegocio(MensagensTecnicas.SERVICO_INDISPONIVEL);
+      return new ErroDeNegocio(Mensagens.MSGE_57(503));
     }
     return erro;
   }
@@ -390,22 +386,6 @@ export class ProfissionaisService {
     }
   }
 
-  async alterarHorarios(
-    id: string,
-    dto: AlterarHorariosDto,
-  ): Promise<ProfissionalDto> {
-    const { horarios: funcionamento } = await this.barbearia.consultar();
-    const horarios = this.validarHorarios(dto.horarios, funcionamento);
-    const profissional = await this.repository.substituirHorarios(id, horarios);
-    if (!profissional) {
-      throw new ErroDeNegocio(MensagensTecnicas.NAO_ENCONTRADO);
-    }
-    this.logger.log('Horários de atendimento alterados', {
-      profissionalId: profissional.id,
-    });
-    return converterParaDto(profissional);
-  }
-
   private async cadastrarAdministrador(
     dto: CadastrarProfissionalDto,
     dados: DadosDoProfissional,
@@ -414,7 +394,9 @@ export class ProfissionaisService {
     if (dto.email !== undefined || dto.senha !== undefined) {
       throw new ErroDeNegocio(MensagensTecnicas.CAMPO_NAO_PERMITIDO);
     }
-    return this.repository.criarParaUsuario(dados, responsavel.id);
+    return this.gravarComFuncionamento(dados, () =>
+      this.repository.criarParaUsuario(dados, responsavel.id),
+    );
   }
 
   private async cadastrarComConta(
@@ -426,7 +408,7 @@ export class ProfissionaisService {
     }
     const email = normalizarEmail(dto.email);
     const senha = dto.senha;
-    if (Buffer.byteLength(senha) > SENHA_MAXIMA_EM_BYTES) {
+    if (excedeBytesDaSenha(senha)) {
       throw new ErroDeNegocio(Mensagens.MSGE_06);
     }
     if (await this.repository.existeEmail(email)) {
@@ -434,10 +416,9 @@ export class ProfissionaisService {
     }
     const contaId = await this.criarContaNoSupabase(email, senha);
     try {
-      return await this.repository.criarComConta(dados, {
-        id: contaId,
-        email,
-      });
+      return await this.gravarComFuncionamento(dados, () =>
+        this.repository.criarComConta(dados, { id: contaId, email }),
+      );
     } catch (erro) {
       if (await this.repository.existeUsuario(contaId)) {
         this.logger.error(
@@ -491,7 +472,7 @@ export class ProfissionaisService {
         if (erro.status !== 429) {
           await this.registrarPossivelContaOrfa(email);
         }
-        throw new ErroDeNegocio(MensagensTecnicas.SERVICO_INDISPONIVEL);
+        throw new ErroDeNegocio(Mensagens.MSGE_57(503));
       }
       throw erro;
     }
@@ -514,6 +495,23 @@ export class ProfissionaisService {
     }
   }
 
+  @Transactional()
+  private async gravarComFuncionamento(
+    dados: DadosDoProfissional,
+    gravar: () => Promise<ProfissionalCompleto>,
+  ): Promise<ProfissionalCompleto> {
+    await this.travarEConferirHorarios(dados);
+    return gravar();
+  }
+
+  // Confere os horários contra o funcionamento, que não muda até o fim da transação
+  private async travarEConferirHorarios(
+    dados: DadosDoProfissional,
+  ): Promise<void> {
+    const funcionamento = await this.barbearia.travarFuncionamento();
+    this.validarHorarios(dados.horarios, funcionamento);
+  }
+
   private validarHorarios(
     horarios: HorarioAtendimentoDto[],
     funcionamento: HorarioFuncionamentoRespostaDto[],
@@ -532,7 +530,7 @@ export class ProfissionaisService {
       }
       const dia = funcionamento.find((f) => f.diaSemana === horario.diaSemana);
       if (!dia?.aberto || !dia.abertura || !dia.fechamento) {
-        throw new ErroDeNegocio(MensagensTecnicas.CAMPO_INVALIDO);
+        throw new ErroDeNegocio(Mensagens.MSGE_50(nome));
       }
       if (inicio < dia.abertura || fim > dia.fechamento) {
         throw new ErroDeNegocio(

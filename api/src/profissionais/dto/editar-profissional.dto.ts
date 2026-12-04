@@ -1,19 +1,15 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
-import {
-  IsBoolean,
-  IsEmail,
-  IsOptional,
-  IsString,
-  MaxLength,
-} from 'class-validator';
+import { IsBoolean, IsEmail, IsOptional, IsString } from 'class-validator';
 import { msge } from '../../common/mensagens/mensagens.js';
-import { aparar } from '../../common/texto-dto.js';
+import { MaximoDeCaracteres, aparar } from '../../common/texto-dto.js';
 import {
   ComissaoProfissional,
   EspecialidadeProfissional,
   NomeProfissional,
 } from './campos-profissional.decorator.js';
+import type { HorarioAtendimentoDto } from './horario-atendimento.dto.js';
+import { ListaDeHorarios } from './lista-de-horarios.decorator.js';
 
 const EMAIL_MAXIMO = 80;
 
@@ -33,11 +29,14 @@ export class EditarProfissionalDto {
     description:
       'E-mail de acesso. Se for diferente do atual, exige `confirmarAlteracaoEmail: true`',
   })
-  @MaxLength(EMAIL_MAXIMO, { message: msge('MSGE-04') })
   @IsEmail({}, { message: msge('MSGE-04') })
+  @MaximoDeCaracteres('E-mail de acesso', EMAIL_MAXIMO)
   @IsString({ message: msge('MSGE-04') })
   @Transform(aparar)
   email!: string;
+
+  @ListaDeHorarios()
+  horarios!: HorarioAtendimentoDto[];
 
   @ApiPropertyOptional({
     example: true,

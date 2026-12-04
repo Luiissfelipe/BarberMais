@@ -28,7 +28,6 @@ import { Perfil } from '../auth/perfil.js';
 import type { UsuarioAutenticado } from '../auth/perfil.js';
 import { ApiErros } from '../common/erros/api-erros.js';
 import { RespostaErroDto } from '../common/erros/resposta-erro.dto.js';
-import { AlterarHorariosDto } from './dto/alterar-horarios.dto.js';
 import { CadastrarProfissionalDto } from './dto/cadastrar-profissional.dto.js';
 import { EditarProfissionalDto } from './dto/editar-profissional.dto.js';
 import { PesquisarProfissionaisDto } from './dto/pesquisar-profissionais.dto.js';
@@ -38,7 +37,7 @@ import { ProfissionalDto } from './dto/profissional.dto.js';
 import { ProfissionaisService } from './profissionais.service.js';
 
 const INDISPONIVEL = {
-  description: 'Serviço de autenticação indisponível (SERVICO_INDISPONIVEL)',
+  description: 'Serviço de autenticação indisponível (MSGE-57)',
   type: RespostaErroDto,
 };
 
@@ -105,7 +104,7 @@ export class ProfissionaisController {
   @ApiBearerAuth()
   @ApiOperation({
     summary:
-      'Alterar nome, especialidade, comissão e e-mail de acesso (Administrador)',
+      'Alterar nome, especialidade, comissão, e-mail de acesso e horários de atendimento (Administrador)',
   })
   @ApiOkResponse({ type: ProfissionalDto })
   @ApiConflictResponse({
@@ -119,21 +118,6 @@ export class ProfissionaisController {
     @Body() dto: EditarProfissionalDto,
   ): Promise<ProfissionalDto> {
     return this.service.alterar(id, dto);
-  }
-
-  @Put(':id/horarios')
-  @Perfis(Perfil.ADMINISTRADOR)
-  @ApiBearerAuth()
-  @ApiOperation({
-    summary:
-      'Substituir os horários de atendimento de um profissional (Administrador)',
-  })
-  @ApiOkResponse({ type: ProfissionalDto })
-  alterarHorarios(
-    @Param('id', ParseUUIDPipe) id: string,
-    @Body() dto: AlterarHorariosDto,
-  ): Promise<ProfissionalDto> {
-    return this.service.alterarHorarios(id, dto);
   }
 
   @Post(':id/redefinir-senha')

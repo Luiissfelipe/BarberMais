@@ -1,7 +1,11 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
-import { IsOptional, IsString, Matches, MaxLength } from 'class-validator';
-import { SEM_CARACTERE_DE_CONTROLE, aparar } from '../../common/texto-dto.js';
+import { IsOptional, IsString, Matches } from 'class-validator';
+import {
+  MaximoDeCaracteres,
+  SEM_CARACTERE_DE_CONTROLE,
+  aparar,
+} from '../../common/texto-dto.js';
 
 export class PesquisarPlanosDto {
   @ApiPropertyOptional({
@@ -13,7 +17,7 @@ export class PesquisarPlanosDto {
   @Transform(aparar)
   @IsOptional()
   @IsString()
-  @MaxLength(60)
+  @MaximoDeCaracteres('Pesquisar', 60)
   @Matches(SEM_CARACTERE_DE_CONTROLE)
   busca?: string;
 }

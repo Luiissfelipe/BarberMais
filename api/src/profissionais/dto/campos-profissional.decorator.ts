@@ -14,7 +14,7 @@ const COMISSAO_MAXIMA = 100;
 
 export function NomeProfissional(): PropertyDecorator {
   return applyDecorators(
-    textoObrigatorio(60, 'MSGE-01'),
+    textoObrigatorio('Nome', 60, 'MSGE-01'),
     Matches(COM_CARACTERE_VISIVEL, { message: msge('MSGE-01') }),
     Matches(SEM_CARACTERE_INVISIVEL),
     ApiProperty({ example: 'Carlos Souza', maxLength: 60 }),
@@ -23,7 +23,7 @@ export function NomeProfissional(): PropertyDecorator {
 
 export function EspecialidadeProfissional(): PropertyDecorator {
   return applyDecorators(
-    textoObrigatorio(40, 'MSGE-02'),
+    textoObrigatorio('Especialidade', 40, 'MSGE-02'),
     Matches(COM_CARACTERE_VISIVEL, { message: msge('MSGE-02') }),
     Matches(SEM_CARACTERE_INVISIVEL),
     ApiProperty({ example: 'Corte masculino', maxLength: 40 }),

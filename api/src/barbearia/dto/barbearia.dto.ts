@@ -11,7 +11,12 @@ export class BarbeariaDto {
   @ApiProperty({ example: '100', maxLength: 10 })
   numero!: string;
 
-  @ApiProperty({ example: 'Sala 2', maxLength: 40, nullable: true })
+  @ApiProperty({
+    type: String,
+    example: 'Sala 2',
+    maxLength: 40,
+    nullable: true,
+  })
   complemento!: string | null;
 
   @ApiProperty({ example: 'Centro', maxLength: 40 })

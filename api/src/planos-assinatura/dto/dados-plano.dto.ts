@@ -20,11 +20,15 @@ import {
 const PRECO_MINIMO = 0.01;
 const PRECO_MAXIMO = 999999.99;
 
+function semDiferenciarCaixa(id: unknown): unknown {
+  return typeof id === 'string' ? id.toLowerCase() : id;
+}
+
 export class DadosPlanoDto {
   @ApiProperty({ example: 'Plano Corte e Barba', maxLength: 60 })
   @Matches(SEM_CARACTERE_INVISIVEL)
   @Matches(COM_CARACTERE_VISIVEL, { message: msge('MSGE-24') })
-  @textoObrigatorio(60, 'MSGE-24')
+  @textoObrigatorio('Nome do plano', 60, 'MSGE-24')
   nome!: string;
 
   @ApiProperty({
@@ -51,7 +55,7 @@ export class DadosPlanoDto {
       'Serviços inclusos. Só entram serviços ativos; na alteração, um inativo já incluído pode ser mantido',
   })
   @IsUUID(undefined, { each: true })
-  @ArrayUnique()
+  @ArrayUnique(semDiferenciarCaixa)
   @ArrayNotEmpty({ message: msge('MSGE-25') })
   @IsArray({ message: msge('MSGE-25') })
   servicoIds!: string[];
