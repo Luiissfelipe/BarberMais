@@ -1,5 +1,6 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { IsBoolean, IsEnum, IsOptional, IsString } from 'class-validator';
+import { PADRAO_HORARIO } from '../../common/horario.js';
 import { DiaSemana } from '../../generated/prisma/enums.js';
 
 export class HorarioFuncionamentoDto {
@@ -14,7 +15,7 @@ export class HorarioFuncionamentoDto {
   @ApiProperty({
     example: '08:00',
     maxLength: 5,
-    pattern: '^([01]\\d|2[0-3]):(00|15|30|45)$',
+    pattern: PADRAO_HORARIO,
     nullable: true,
     required: false,
   })
@@ -25,7 +26,7 @@ export class HorarioFuncionamentoDto {
   @ApiProperty({
     example: '20:00',
     maxLength: 5,
-    pattern: '^([01]\\d|2[0-3]):(00|15|30|45)$',
+    pattern: PADRAO_HORARIO,
     nullable: true,
     required: false,
   })

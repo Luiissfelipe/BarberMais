@@ -1,5 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { ErroDeNegocio } from '../common/erros/erro-de-negocio.js';
+import { horarioValido } from '../common/horario.js';
 import { Mensagens } from '../common/mensagens/mensagens.js';
 import { MensagensTecnicas } from '../common/mensagens/mensagens-tecnicas.js';
 import { BarbeariaRepository } from './barbearia.repository.js';
@@ -12,12 +13,6 @@ import type { AtualizarBarbeariaDto } from './dto/atualizar-barbearia.dto.js';
 import type { BarbeariaDto } from './dto/barbearia.dto.js';
 import type { HorarioFuncionamentoDto } from './dto/horario-funcionamento.dto.js';
 import { ErroBarbeariaAusente } from './erro-barbearia-ausente.js';
-
-const HORARIO_VALIDO = /^([01]\d|2[0-3]):(00|15|30|45)$/;
-
-function horarioValido(valor: string | null | undefined): valor is string {
-  return typeof valor === 'string' && HORARIO_VALIDO.test(valor);
-}
 
 function formatarCep(cep: string): string {
   return `${cep.slice(0, 5)}-${cep.slice(5)}`;
