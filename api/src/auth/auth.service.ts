@@ -1,5 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { ErroDeNegocio } from '../common/erros/erro-de-negocio.js';
+import type { EntradaMensagem } from '../common/mensagens/entrada-mensagem.js';
 import { Mensagens } from '../common/mensagens/mensagens.js';
 import {
   CredenciaisInvalidas,
@@ -91,17 +92,10 @@ export class AuthService {
       throw new ErroDeNegocio(Mensagens.MSGE_39);
     }
 
-    const tentativa = await this.repository.reservarTentativa(usuario.id);
-    if (!tentativa) {
-      const minutos = await this.repository.buscarMinutosDeBloqueioRestantes(
-        usuario.id,
-      );
-      this.logger.warn('Login recusado: conta bloqueada', {
-        usuarioId: usuario.id,
-        minutos,
-      });
-      throw new ErroDeNegocio(Mensagens.MSGE_40(minutos));
-    }
+    const tentativa = await this.reservarTentativa(
+      usuario.id,
+      'Login recusado: conta bloqueada',
+    );
 
     const sessao = await this.autenticar(
       usuario.id,
@@ -169,6 +163,21 @@ export class AuthService {
     this.logger.log('Saída concluída', { usuarioId });
   }
 
+  // Conta uma tentativa no bloqueio, ou recusa se a conta estiver bloqueada
+  private async reservarTentativa(
+    usuarioId: string,
+    avisoDeBloqueio: string,
+  ): Promise<TentativaReservada> {
+    const tentativa = await this.repository.reservarTentativa(usuarioId);
+    if (tentativa) {
+      return tentativa;
+    }
+    const minutos =
+      await this.repository.buscarMinutosDeBloqueioRestantes(usuarioId);
+    this.logger.warn(avisoDeBloqueio, { usuarioId, minutos });
+    throw new ErroDeNegocio(Mensagens.MSGE_40(minutos));
+  }
+
   private async executarNoSupabase<T>(
     usuarioId: string,
     operacao: string,
@@ -203,7 +212,12 @@ export class AuthService {
       return await this.supabase.entrar(email, senha, ip);
     } catch (erro) {
       if (erro instanceof CredenciaisInvalidas) {
-        throw this.recusarCredenciais(usuarioId, tentativa);
+        throw this.recusarSenhaErrada(
+          usuarioId,
+          tentativa,
+          'Tentativa de login inválida',
+          Mensagens.MSGE_39,
+        );
       }
       await this.repository.devolverTentativa(usuarioId);
       if (erro instanceof SupabaseIndisponivel) {
@@ -231,9 +245,11 @@ export class AuthService {
     }
   }
 
-  private recusarCredenciais(
+  private recusarSenhaErrada(
     usuarioId: string,
     tentativa: TentativaReservada,
+    aviso: string,
+    mensagem: EntradaMensagem,
   ): ErroDeNegocio {
     if (tentativa.bloqueou) {
       this.logger.warn('Conta bloqueada por tentativas inválidas', {
@@ -242,10 +258,10 @@ export class AuthService {
       });
       return new ErroDeNegocio(Mensagens.MSGE_40(MINUTOS_DE_BLOQUEIO));
     }
-    this.logger.warn('Tentativa de login inválida', {
+    this.logger.warn(aviso, {
       usuarioId,
       tentativas: tentativa.tentativasInvalidas,
     });
-    return new ErroDeNegocio(Mensagens.MSGE_39);
+    return new ErroDeNegocio(mensagem);
   }
 }
