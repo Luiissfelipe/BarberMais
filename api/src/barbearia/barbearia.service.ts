@@ -1,5 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { Transactional } from '@nestjs-cls/transactional';
+import { Propagation, Transactional } from '@nestjs-cls/transactional';
 import { ErroDeNegocio } from '../common/erros/erro-de-negocio.js';
 import { horarioValido } from '../common/horario.js';
 import { Mensagens } from '../common/mensagens/mensagens.js';
@@ -49,6 +49,7 @@ export class BarbeariaService {
   }
 
   // Funcionamento vigente, que não muda até o fim da transação de quem chama
+  @Transactional(Propagation.Mandatory)
   async travarFuncionamento(): Promise<BarbeariaDto['horarios']> {
     await this.repository.travarParaLeitura();
     return (await this.consultar()).horarios;
