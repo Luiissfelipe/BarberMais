@@ -104,14 +104,15 @@ export class AuthService {
       senha,
       ip,
     );
-    await this.repository.zerarTentativas(usuario.id);
     if (acessoInativado(usuario)) {
+      await this.repository.devolverTentativa(usuario.id);
       await this.encerrarSessaoRecusada(usuario.id, sessao);
       this.logger.warn('Login recusado: acesso inativo', {
         usuarioId: usuario.id,
       });
       throw new ErroDeNegocio(Mensagens.MSGE_49);
     }
+    await this.repository.zerarTentativas(usuario.id);
     this.logger.log('Login concluído', { usuarioId: usuario.id });
     return sessao;
   }
