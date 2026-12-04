@@ -106,8 +106,8 @@ export class AuthService {
       ip,
     );
     if (acessoInativado(usuario)) {
-      await this.repository.devolverTentativa(usuario.id);
       await this.encerrarSessaoRecusada(usuario.id, sessao);
+      await this.repository.devolverTentativa(usuario.id);
       this.logger.warn('Login recusado: acesso inativo', {
         usuarioId: usuario.id,
       });
