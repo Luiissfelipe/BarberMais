@@ -33,10 +33,10 @@ export class PlanosAssinaturaService {
   constructor(private readonly repository: PlanosAssinaturaRepository) {}
 
   async cadastrar(dto: DadosPlanoDto): Promise<PlanoDto> {
+    await this.validarServicos(dto.servicoIds, new Set());
     if (await this.repository.existeNome(dto.nome)) {
       throw new ErroDeNegocio(Mensagens.MSGE_26);
     }
-    await this.validarServicos(dto.servicoIds, new Set());
     const plano = await this.repository.criar({
       nome: dto.nome,
       preco: dto.preco,
@@ -81,13 +81,13 @@ export class PlanosAssinaturaService {
       throw new ErroDeNegocio(Mensagens.MSGE_56);
     }
     const atual = await this.obter(id);
-    if (await this.repository.existeNome(dto.nome, id)) {
-      throw new ErroDeNegocio(Mensagens.MSGE_26);
-    }
     await this.validarServicos(
       dto.servicoIds,
       new Set(atual.servicos.map(({ servico }) => servico.id)),
     );
+    if (await this.repository.existeNome(dto.nome, id)) {
+      throw new ErroDeNegocio(Mensagens.MSGE_26);
+    }
     return this.repository.atualizar(id, {
       nome: dto.nome,
       preco: dto.preco,
