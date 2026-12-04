@@ -1,10 +1,11 @@
 # Operação
 
-Detalhes do Docker e do banco, cuidados na implantação, logs, backup e restauração. Volta para o [README](../README.md).
+Detalhes do Docker e do banco, cuidados na implantação, recuperação do Administrador, logs, backup e restauração. Volta para o [README](../README.md).
 
 - [Detalhes do Docker](#detalhes-do-docker)
 - [Banco de dados (Prisma 7)](#banco-de-dados-prisma-7)
 - [Configuração do Supabase na implantação](#configuração-do-supabase-na-implantação)
+- [Recuperar o acesso do Administrador](#recuperar-o-acesso-do-administrador)
 - [Retenção dos logs](#retenção-dos-logs)
 - [Backup e restauração](#backup-e-restauração)
 - [Depois de restaurar um backup](#depois-de-restaurar-um-backup)
@@ -39,6 +40,51 @@ npx prisma migrate deploy
 O `POST /auth/login` e o `MSGE-49` só valem para quem passa pela API. No painel do Supabase, manter o cadastro público (signup) e o login anônimo desligados (estado em 01/12/2026, conferido em `/auth/v1/settings`) e não configurar SMTP próprio sem reavaliar o risco (a redefinição é só pelo Administrador, RF-01.E3; `/recover` e `/otp` não podem ser desligados no painel); senão quem tem a chave publicável pode tentar senhas direto no Supabase sem o bloqueio de 5 tentativas e, errando o e-mail do cadastro, o dono do endereço errado poderia pedir um link de acesso.
 
 O tempo de vida do token de acesso ("JWT expiry") do projeto é de 900 segundos (o padrão do Supabase é 3600): é o máximo que um token continua aceito pela API depois de a sessão ser encerrada. Um projeto novo precisa do mesmo ajuste.
+
+## Recuperar o acesso do Administrador
+
+O sistema não envia e-mail e a API não redefine a senha do Administrador (`MSGE-51`): quem a esqueceu procura a equipe de desenvolvimento, que **primeiro confirma, fora do sistema, que o pedido é do proprietário** (RF-13) e só então define uma senha nova pela API administrativa do Supabase.
+
+- **Conta bloqueada por tentativas inválidas** (`MSGE-40`): se a senha é conhecida, não há o que fazer além de esperar os 15 minutos. Trocar a senha também não libera o bloqueio.
+- **Senha esquecida, ou acima de 64 caracteres** (ver o aviso em [Instalar o Administrador](../README.md#instalar-o-administrador)): siga os passos abaixo.
+
+Precisa de uma máquina com o projeto, as dependências instaladas (`npm install`) e um `.env` com o `SUPABASE_URL` e a `SUPABASE_SECRET_KEY` do ambiente a recuperar.
+
+1. Pegue o `id` do Administrador (o mesmo da conta no Supabase). Abra o banco com `docker compose exec postgres psql -U <POSTGRES_USER> -d <POSTGRES_DB>` e rode `SELECT "id" FROM "Usuario" WHERE "administrador";`.
+2. Na pasta `api/`, crie o arquivo temporário `recuperar-administrador.mjs`:
+
+```js
+import { createInterface } from 'node:readline/promises';
+import { createClient } from '@supabase/supabase-js';
+
+const [id] = process.argv.slice(2);
+const terminal = createInterface({ input: process.stdin, output: process.stdout });
+const senha = await terminal.question('Nova senha: ');
+terminal.close();
+const tamanho = [...senha].length;
+if (tamanho < 8 || tamanho > 64 || Buffer.byteLength(senha) > 72) {
+  console.error('A senha precisa ter de 8 a 64 caracteres e até 72 bytes.');
+  process.exit(1);
+}
+const supabase = createClient(process.env.SUPABASE_URL, process.env.SUPABASE_SECRET_KEY, {
+  auth: { autoRefreshToken: false, persistSession: false },
+});
+const { error } = await supabase.auth.admin.updateUserById(id, { password: senha });
+if (error) {
+  console.error(`Falhou: ${error.code ?? error.status}`);
+  process.exit(1);
+}
+console.log('Senha alterada.');
+```
+
+3. Rode `node --env-file=.env recuperar-administrador.mjs <id>` e digite a senha quando pedida. Ela aparece na tela, mas não fica no histórico do terminal; não a passe como argumento.
+4. Apague o arquivo e entregue a senha ao proprietário fora do sistema.
+
+O que esperar depois:
+
+- A troca encerra as sessões abertas da conta (observado no Supabase real; a documentação oficial não diz). Um access token já emitido continua aceito até vencer, até 15 minutos.
+- O sistema **não** exige a troca no primeiro acesso. Para que só o proprietário conheça a senha, ele pode trocá-la pela própria tela (Trocar senha).
+- A operação não passa pela API: não gera `RegistroOperacao` nem linha no log dela.
 
 ## Retenção dos logs
 
