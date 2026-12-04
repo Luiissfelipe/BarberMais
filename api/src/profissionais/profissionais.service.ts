@@ -18,7 +18,6 @@ import {
   SupabaseAdminService,
   SupabaseIndisponivel,
 } from '../supabase/supabase-admin.service.js';
-import type { AlterarHorariosDto } from './dto/alterar-horarios.dto.js';
 import type { CadastrarProfissionalDto } from './dto/cadastrar-profissional.dto.js';
 import type { EditarProfissionalDto } from './dto/editar-profissional.dto.js';
 import type { HorarioAtendimentoDto } from './dto/horario-atendimento.dto.js';
@@ -29,7 +28,6 @@ import { ProfissionaisRepository } from './profissionais.repository.js';
 import type {
   DadosDoProfissional,
   NovoHorarioAtendimento,
-  NovosDadosDoProfissional,
   ProfissionalCompleto,
 } from './profissionais.repository.js';
 
@@ -87,13 +85,7 @@ export class ProfissionaisService {
     dto: CadastrarProfissionalDto,
     responsavel: UsuarioAutenticado,
   ): Promise<ProfissionalDto> {
-    const { horarios: funcionamento } = await this.barbearia.consultar();
-    const dados: DadosDoProfissional = {
-      nome: dto.nome,
-      especialidade: dto.especialidade,
-      percentualComissao: dto.percentualComissao,
-      horarios: this.validarHorarios(dto.horarios, funcionamento),
-    };
+    const dados = await this.montarDados(dto);
     const profissional =
       dto.cadastrarAdministrador === true
         ? await this.cadastrarAdministrador(dto, dados, responsavel)
@@ -119,9 +111,10 @@ export class ProfissionaisService {
     dto: EditarProfissionalDto,
   ): Promise<ProfissionalDto> {
     const atual = await this.obter(id);
+    const dados = await this.montarDados(dto);
     const email = normalizarEmail(dto.email);
     if (email === normalizarEmail(atual.usuario.email)) {
-      return this.salvarDados(atual, dto);
+      return this.salvarDados(atual, dados);
     }
     if (atual.usuario.administrador) {
       throw new ErroDeNegocio(Mensagens.MSGE_51);
@@ -132,7 +125,7 @@ export class ProfissionaisService {
     if (dto.confirmarAlteracaoEmail !== true) {
       throw new ErroDeNegocio(MensagensTecnicas.CONFIRMACAO_NECESSARIA);
     }
-    return this.salvarDados(atual, dto, email);
+    return this.salvarDados(atual, dados, email);
   }
 
   inativar(id: string): Promise<ProfissionalDto> {
@@ -229,6 +222,18 @@ export class ProfissionaisService {
     });
   }
 
+  private async montarDados(
+    dto: CadastrarProfissionalDto | EditarProfissionalDto,
+  ): Promise<DadosDoProfissional> {
+    const { horarios: funcionamento } = await this.barbearia.consultar();
+    return {
+      nome: dto.nome,
+      especialidade: dto.especialidade,
+      percentualComissao: dto.percentualComissao,
+      horarios: this.validarHorarios(dto.horarios, funcionamento),
+    };
+  }
+
   private async obter(id: string): Promise<ProfissionalCompleto> {
     const profissional = await this.repository.buscarPorId(id);
     if (!profissional) {
@@ -253,20 +258,15 @@ export class ProfissionaisService {
 
   private async salvarDados(
     atual: ProfissionalCompleto,
-    dto: NovosDadosDoProfissional,
+    dados: DadosDoProfissional,
     novoEmail?: string,
   ): Promise<ProfissionalDto> {
-    const dados = {
-      nome: dto.nome,
-      especialidade: dto.especialidade,
-      percentualComissao: dto.percentualComissao,
-    };
     const profissional = novoEmail
       ? await this.gravarComTrocaDeEmail(atual, dados, novoEmail)
       : await this.repository.atualizarDados(
           atual.id,
           dados,
-          atual.usuario.administrador ? {} : { nome: dto.nome },
+          atual.usuario.administrador ? {} : { nome: dados.nome },
         );
     this.logger.log('Profissional alterado', {
       profissionalId: profissional.id,
@@ -277,7 +277,7 @@ export class ProfissionaisService {
 
   private async gravarComTrocaDeEmail(
     atual: ProfissionalCompleto,
-    dados: NovosDadosDoProfissional,
+    dados: DadosDoProfissional,
     novoEmail: string,
   ): Promise<ProfissionalCompleto> {
     const estado: EstadoDaTroca = { contaPossivelmenteAlterada: false };
@@ -297,7 +297,7 @@ export class ProfissionaisService {
   @Transactional()
   private async gravarTrocaDeEmail(
     atual: ProfissionalCompleto,
-    dados: NovosDadosDoProfissional,
+    dados: DadosDoProfissional,
     novoEmail: string,
     estado: EstadoDaTroca,
   ): Promise<ProfissionalCompleto> {
@@ -386,22 +386,6 @@ export class ProfissionaisService {
         },
       );
     }
-  }
-
-  async alterarHorarios(
-    id: string,
-    dto: AlterarHorariosDto,
-  ): Promise<ProfissionalDto> {
-    const { horarios: funcionamento } = await this.barbearia.consultar();
-    const horarios = this.validarHorarios(dto.horarios, funcionamento);
-    const profissional = await this.repository.substituirHorarios(id, horarios);
-    if (!profissional) {
-      throw new ErroDeNegocio(Mensagens.MSGE_56);
-    }
-    this.logger.log('Horários de atendimento alterados', {
-      profissionalId: profissional.id,
-    });
-    return converterParaDto(profissional);
   }
 
   private async cadastrarAdministrador(

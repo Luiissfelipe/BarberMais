@@ -33,12 +33,6 @@ export interface DadosDoProfissional {
   horarios: NovoHorarioAtendimento[];
 }
 
-export interface NovosDadosDoProfissional {
-  nome: string;
-  especialidade: string;
-  percentualComissao: number;
-}
-
 export interface ProfissionalPublico {
   id: string;
   nome: string;
@@ -95,9 +89,10 @@ export class ProfissionaisRepository {
 
   atualizarDados(
     id: string,
-    dados: NovosDadosDoProfissional,
+    dados: DadosDoProfissional,
     usuario: { email?: string; nome?: string },
   ): Promise<ProfissionalCompleto> {
+    const { horarios, ...basicos } = dados;
     return this.traduzirDuplicidade(
       this.txHost.withTransaction(async () => {
         await this.txHost.tx.$queryRaw`
@@ -105,9 +100,15 @@ export class ProfissionaisRepository {
           WHERE "id" = (SELECT "usuarioId" FROM "Profissional" WHERE "id" = ${id}::uuid)
           FOR NO KEY UPDATE
         `;
+        await this.txHost.tx.horarioAtendimento.deleteMany({
+          where: { profissionalId: id },
+        });
+        await this.txHost.tx.horarioAtendimento.createMany({
+          data: horarios.map((horario) => ({ ...horario, profissionalId: id })),
+        });
         return this.txHost.tx.profissional.update({
           where: { id },
-          data: { ...dados, usuario: { update: usuario } },
+          data: { ...basicos, usuario: { update: usuario } },
           include: COMPLETO,
         });
       }),
@@ -179,30 +180,6 @@ export class ProfissionaisRepository {
     return this.txHost.tx.profissional.findUnique({
       where: { id },
       include: COMPLETO,
-    });
-  }
-
-  substituirHorarios(
-    id: string,
-    horarios: NovoHorarioAtendimento[],
-  ): Promise<ProfissionalCompleto | null> {
-    return this.txHost.withTransaction(async () => {
-      const travado = await this.txHost.tx.$queryRaw<{ id: string }[]>`
-        SELECT "id" FROM "Profissional" WHERE "id" = ${id}::uuid FOR NO KEY UPDATE
-      `;
-      if (travado.length === 0) {
-        return null;
-      }
-      await this.txHost.tx.horarioAtendimento.deleteMany({
-        where: { profissionalId: id },
-      });
-      await this.txHost.tx.horarioAtendimento.createMany({
-        data: horarios.map((horario) => ({ ...horario, profissionalId: id })),
-      });
-      return this.txHost.tx.profissional.findUniqueOrThrow({
-        where: { id },
-        include: COMPLETO,
-      });
     });
   }
 

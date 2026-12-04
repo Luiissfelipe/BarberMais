@@ -8,6 +8,8 @@ import {
   EspecialidadeProfissional,
   NomeProfissional,
 } from './campos-profissional.decorator.js';
+import type { HorarioAtendimentoDto } from './horario-atendimento.dto.js';
+import { ListaDeHorarios } from './lista-de-horarios.decorator.js';
 
 const EMAIL_MAXIMO = 80;
 
@@ -32,6 +34,9 @@ export class EditarProfissionalDto {
   @IsString({ message: msge('MSGE-04') })
   @Transform(aparar)
   email!: string;
+
+  @ListaDeHorarios()
+  horarios!: HorarioAtendimentoDto[];
 
   @ApiPropertyOptional({
     example: true,
