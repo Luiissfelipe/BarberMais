@@ -10,19 +10,30 @@ export class HorarioAtendimentoDto {
   @IsEnum(DiaSemana)
   diaSemana!: DiaSemana;
 
-  @ApiProperty({ example: '08:00', maxLength: 5, pattern: PADRAO_HORARIO })
+  @ApiProperty({
+    type: String,
+    example: '08:00',
+    maxLength: 5,
+    pattern: PADRAO_HORARIO,
+  })
   @Transform(aparar)
   @IsOptional()
   @IsString()
   inicio?: string | null;
 
-  @ApiProperty({ example: '18:00', maxLength: 5, pattern: PADRAO_HORARIO })
+  @ApiProperty({
+    type: String,
+    example: '18:00',
+    maxLength: 5,
+    pattern: PADRAO_HORARIO,
+  })
   @Transform(aparar)
   @IsOptional()
   @IsString()
   fim?: string | null;
 
   @ApiProperty({
+    type: String,
     example: '12:00',
     maxLength: 5,
     pattern: PADRAO_HORARIO,
@@ -35,6 +46,7 @@ export class HorarioAtendimentoDto {
   pausaInicio?: string | null;
 
   @ApiProperty({
+    type: String,
     example: '13:00',
     maxLength: 5,
     pattern: PADRAO_HORARIO,

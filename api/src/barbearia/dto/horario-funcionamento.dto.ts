@@ -13,6 +13,7 @@ export class HorarioFuncionamentoDto {
   aberto!: boolean;
 
   @ApiProperty({
+    type: String,
     example: '08:00',
     maxLength: 5,
     pattern: PADRAO_HORARIO,
@@ -24,6 +25,7 @@ export class HorarioFuncionamentoDto {
   abertura?: string | null;
 
   @ApiProperty({
+    type: String,
     example: '20:00',
     maxLength: 5,
     pattern: PADRAO_HORARIO,

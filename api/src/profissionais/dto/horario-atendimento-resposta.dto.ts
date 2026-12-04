@@ -11,9 +11,9 @@ export class HorarioAtendimentoRespostaDto {
   @ApiProperty({ example: '18:00' })
   fim!: string;
 
-  @ApiProperty({ example: '12:00', nullable: true })
+  @ApiProperty({ type: String, example: '12:00', nullable: true })
   pausaInicio!: string | null;
 
-  @ApiProperty({ example: '13:00', nullable: true })
+  @ApiProperty({ type: String, example: '13:00', nullable: true })
   pausaFim!: string | null;
 }

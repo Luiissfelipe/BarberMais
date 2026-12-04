@@ -37,6 +37,7 @@ export class AtualizarBarbeariaDto {
   numero!: string;
 
   @ApiProperty({
+    type: String,
     example: 'Sala 2',
     maxLength: 40,
     nullable: true,
