@@ -170,7 +170,30 @@ export const Mensagens = {
     403,
     'Seu acesso está inativo. Procure o Administrador.',
   ),
+  MSGE_50: (dia: string) =>
+    mensagem(
+      'MSGE-50',
+      400,
+      `A barbearia não funciona em ${dia}. Desmarque este dia de atendimento.`,
+    ),
+  MSGE_51: mensagem(
+    'MSGE-51',
+    400,
+    'Os dados de acesso do Administrador são alterados somente pela equipe de desenvolvimento.',
+  ),
+  MSGE_52: mensagem('MSGE-52', 400, 'Selecione somente serviços ativos.'),
+  MSGE_53: (dia: string) =>
+    mensagem(
+      'MSGE-53',
+      400,
+      `Informe os horários de ${dia} no formato HH:MM, em intervalos de 15 minutos.`,
+    ),
   MSGE_54: mensagem('MSGE-54', 403, 'Troque a senha para continuar.'),
+  MSGE_56: mensagem(
+    'MSGE-56',
+    404,
+    'Registro não encontrado. Atualize a listagem e tente novamente.',
+  ),
   MSGE_57: (status: 500 | 503) =>
     mensagem(
       'MSGE-57',

@@ -1,7 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { ErroDeNegocio } from '../common/erros/erro-de-negocio.js';
 import { Mensagens } from '../common/mensagens/mensagens.js';
-import { MensagensTecnicas } from '../common/mensagens/mensagens-tecnicas.js';
 import { StatusCadastro } from '../generated/prisma/enums.js';
 import type { DadosServicoDto } from './dto/dados-servico.dto.js';
 import type { ServicoPublicoDto } from './dto/servico-publico.dto.js';
@@ -87,7 +86,7 @@ export class ServicosService {
   private async obter(id: string): Promise<ServicoDoPainel> {
     const servico = await this.repository.buscarPorId(id);
     if (!servico) {
-      throw new ErroDeNegocio(MensagensTecnicas.NAO_ENCONTRADO);
+      throw new ErroDeNegocio(Mensagens.MSGE_56);
     }
     return servico;
   }

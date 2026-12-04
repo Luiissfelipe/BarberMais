@@ -3,7 +3,6 @@ import { Transactional } from '@nestjs-cls/transactional';
 import { ErroDeNegocio } from '../common/erros/erro-de-negocio.js';
 import { ErroDeValidacao } from '../common/erros/erro-de-validacao.js';
 import { Mensagens } from '../common/mensagens/mensagens.js';
-import { MensagensTecnicas } from '../common/mensagens/mensagens-tecnicas.js';
 import { StatusCadastro } from '../generated/prisma/enums.js';
 import type { DadosPlanoDto } from './dto/dados-plano.dto.js';
 import type { PlanoDto } from './dto/plano.dto.js';
@@ -79,7 +78,7 @@ export class PlanosAssinaturaService {
     dto: DadosPlanoDto,
   ): Promise<PlanoCompleto> {
     if (!(await this.repository.travar(id))) {
-      throw new ErroDeNegocio(MensagensTecnicas.NAO_ENCONTRADO);
+      throw new ErroDeNegocio(Mensagens.MSGE_56);
     }
     const atual = await this.obter(id);
     if (await this.repository.existeNome(dto.nome, id)) {
@@ -113,7 +112,7 @@ export class PlanosAssinaturaService {
   private async obter(id: string): Promise<PlanoCompleto> {
     const plano = await this.repository.buscarPorId(id);
     if (!plano) {
-      throw new ErroDeNegocio(MensagensTecnicas.NAO_ENCONTRADO);
+      throw new ErroDeNegocio(Mensagens.MSGE_56);
     }
     return plano;
   }
@@ -132,8 +131,8 @@ export class PlanosAssinaturaService {
       throw new ErroDeValidacao([
         {
           campo: 'servicoIds',
-          codigo: MensagensTecnicas.CAMPO_INVALIDO.codigo,
-          message: MensagensTecnicas.CAMPO_INVALIDO.texto,
+          codigo: Mensagens.MSGE_52.codigo,
+          message: Mensagens.MSGE_52.texto,
         },
       ]);
     }

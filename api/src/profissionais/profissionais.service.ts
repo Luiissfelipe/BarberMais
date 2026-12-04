@@ -124,7 +124,7 @@ export class ProfissionaisService {
       return this.salvarDados(atual, dto);
     }
     if (atual.usuario.administrador) {
-      throw new ErroDeNegocio(MensagensTecnicas.CAMPO_NAO_PERMITIDO);
+      throw new ErroDeNegocio(Mensagens.MSGE_51);
     }
     if (await this.repository.existeEmail(email, atual.usuarioId)) {
       throw new ErroDeNegocio(Mensagens.MSGE_05);
@@ -154,7 +154,7 @@ export class ProfissionaisService {
   async redefinirSenha(id: string, dto: RedefinirSenhaDto): Promise<void> {
     const atual = await this.obter(id);
     if (atual.usuario.administrador) {
-      throw new ErroDeNegocio(MensagensTecnicas.CAMPO_NAO_PERMITIDO);
+      throw new ErroDeNegocio(Mensagens.MSGE_51);
     }
     if (Buffer.byteLength(dto.senhaTemporaria) > SENHA_MAXIMA_EM_BYTES) {
       throw new ErroDeNegocio(Mensagens.MSGE_06);
@@ -232,7 +232,7 @@ export class ProfissionaisService {
   private async obter(id: string): Promise<ProfissionalCompleto> {
     const profissional = await this.repository.buscarPorId(id);
     if (!profissional) {
-      throw new ErroDeNegocio(MensagensTecnicas.NAO_ENCONTRADO);
+      throw new ErroDeNegocio(Mensagens.MSGE_56);
     }
     return profissional;
   }
@@ -396,7 +396,7 @@ export class ProfissionaisService {
     const horarios = this.validarHorarios(dto.horarios, funcionamento);
     const profissional = await this.repository.substituirHorarios(id, horarios);
     if (!profissional) {
-      throw new ErroDeNegocio(MensagensTecnicas.NAO_ENCONTRADO);
+      throw new ErroDeNegocio(Mensagens.MSGE_56);
     }
     this.logger.log('Horários de atendimento alterados', {
       profissionalId: profissional.id,
@@ -530,7 +530,7 @@ export class ProfissionaisService {
       }
       const dia = funcionamento.find((f) => f.diaSemana === horario.diaSemana);
       if (!dia?.aberto || !dia.abertura || !dia.fechamento) {
-        throw new ErroDeNegocio(MensagensTecnicas.CAMPO_INVALIDO);
+        throw new ErroDeNegocio(Mensagens.MSGE_50(nome));
       }
       if (inicio < dia.abertura || fim > dia.fechamento) {
         throw new ErroDeNegocio(

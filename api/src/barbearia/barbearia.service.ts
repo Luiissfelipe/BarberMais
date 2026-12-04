@@ -94,8 +94,11 @@ export class BarbeariaService {
         return { diaSemana, aberto, abertura: null, fechamento: null };
       }
       const nome = nomeDoDia(diaSemana);
-      if (!horarioValido(abertura) || !horarioValido(fechamento)) {
+      if (!abertura || !fechamento) {
         throw new ErroDeNegocio(Mensagens.MSGE_34(nome));
+      }
+      if (!horarioValido(abertura) || !horarioValido(fechamento)) {
+        throw new ErroDeNegocio(Mensagens.MSGE_53(nome));
       }
       if (fechamento <= abertura) {
         throw new ErroDeNegocio(Mensagens.MSGE_35(nome));

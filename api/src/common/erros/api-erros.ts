@@ -28,7 +28,7 @@ export function ApiErros() {
       type: RespostaErroDto,
     }),
     ApiNotFoundResponse({
-      description: 'Recurso não encontrado',
+      description: 'Registro não encontrado (MSGE-56)',
       type: RespostaErroDto,
     }),
     ApiConflictResponse({
