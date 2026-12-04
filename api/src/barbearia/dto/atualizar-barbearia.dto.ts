@@ -29,11 +29,11 @@ export class AtualizarBarbeariaDto {
   cep!: string;
 
   @ApiProperty({ example: 'Rua Exemplo', maxLength: 60 })
-  @textoObrigatorio(60, 'MSGE-29')
+  @textoObrigatorio('Logradouro', 60, 'MSGE-29')
   logradouro!: string;
 
   @ApiProperty({ example: '100', maxLength: 10 })
-  @textoObrigatorio(10, 'MSGE-30')
+  @textoObrigatorio('Número', 10, 'MSGE-30')
   numero!: string;
 
   @ApiProperty({
@@ -45,16 +45,16 @@ export class AtualizarBarbeariaDto {
   @Transform(aparar)
   @IsOptional()
   @IsString()
-  @MaximoDeCaracteres(40)
+  @MaximoDeCaracteres('Complemento', 40)
   @Matches(SEM_CARACTERE_DE_CONTROLE)
   complemento?: string | null;
 
   @ApiProperty({ example: 'Centro', maxLength: 40 })
-  @textoObrigatorio(40, 'MSGE-31')
+  @textoObrigatorio('Bairro', 40, 'MSGE-31')
   bairro!: string;
 
   @ApiProperty({ example: 'Goianésia', maxLength: 40 })
-  @textoObrigatorio(40, 'MSGE-32')
+  @textoObrigatorio('Cidade', 40, 'MSGE-32')
   cidade!: string;
 
   @ApiProperty({ example: 'GO', enum: UNIDADES_FEDERATIVAS })

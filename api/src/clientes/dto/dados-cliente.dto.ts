@@ -15,7 +15,7 @@ export class DadosClienteDto {
   @ApiProperty({ example: 'João da Silva', maxLength: 60 })
   @Matches(SEM_CARACTERE_INVISIVEL)
   @Matches(COM_CARACTERE_VISIVEL, { message: msge('MSGE-13') })
-  @textoObrigatorio(60, 'MSGE-13')
+  @textoObrigatorio('Nome', 60, 'MSGE-13')
   nome!: string;
 
   @ApiProperty({

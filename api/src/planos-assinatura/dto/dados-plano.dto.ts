@@ -28,7 +28,7 @@ export class DadosPlanoDto {
   @ApiProperty({ example: 'Plano Corte e Barba', maxLength: 60 })
   @Matches(SEM_CARACTERE_INVISIVEL)
   @Matches(COM_CARACTERE_VISIVEL, { message: msge('MSGE-24') })
-  @textoObrigatorio(60, 'MSGE-24')
+  @textoObrigatorio('Nome do plano', 60, 'MSGE-24')
   nome!: string;
 
   @ApiProperty({

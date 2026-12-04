@@ -22,7 +22,7 @@ export class DadosServicoDto {
   @ApiProperty({ example: 'Corte e barba', maxLength: 60 })
   @Matches(SEM_CARACTERE_INVISIVEL)
   @Matches(COM_CARACTERE_VISIVEL, { message: msge('MSGE-19') })
-  @textoObrigatorio(60, 'MSGE-19')
+  @textoObrigatorio('Nome do serviço', 60, 'MSGE-19')
   nome!: string;
 
   @ApiProperty({
