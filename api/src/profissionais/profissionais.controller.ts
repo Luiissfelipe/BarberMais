@@ -38,7 +38,7 @@ import { ProfissionalDto } from './dto/profissional.dto.js';
 import { ProfissionaisService } from './profissionais.service.js';
 
 const INDISPONIVEL = {
-  description: 'Serviço de autenticação indisponível (SERVICO_INDISPONIVEL)',
+  description: 'Serviço de autenticação indisponível (MSGE-57)',
   type: RespostaErroDto,
 };
 

@@ -20,11 +20,7 @@ export const Mensagens = {
     409,
     'Já existe um profissional cadastrado com este e-mail.',
   ),
-  MSGE_06: mensagem(
-    'MSGE-06',
-    400,
-    'Informe uma senha com no mínimo 8 caracteres.',
-  ),
+  MSGE_06: mensagem('MSGE-06', 400, 'Informe uma senha com 8 a 64 caracteres.'),
   MSGE_07: mensagem(
     'MSGE-07',
     400,
@@ -33,7 +29,7 @@ export const Mensagens = {
   MSGE_08: mensagem(
     'MSGE-08',
     400,
-    'Informe o horário de início e de término de cada dia selecionado, no formato HH:MM, com o término posterior ao início.',
+    'Informe o horário de início e de término de cada dia selecionado, no formato HH:MM, em intervalos de 15 minutos, com o término posterior ao início.',
   ),
   MSGE_09: (dia: string, abertura: string, fechamento: string) =>
     mensagem(
@@ -45,7 +41,7 @@ export const Mensagens = {
     mensagem(
       'MSGE-10',
       400,
-      `Informe o início e o término da pausa de ${dia}, no formato HH:MM, ou deixe os dois campos em branco.`,
+      `Informe o início e o término da pausa de ${dia}, no formato HH:MM, em intervalos de 15 minutos, ou deixe os dois campos em branco.`,
     ),
   MSGE_11: (dia: string) =>
     mensagem(
@@ -174,6 +170,13 @@ export const Mensagens = {
     403,
     'Seu acesso está inativo. Procure o Administrador.',
   ),
+  MSGE_54: mensagem('MSGE-54', 403, 'Troque a senha para continuar.'),
+  MSGE_57: (status: 500 | 503) =>
+    mensagem(
+      'MSGE-57',
+      status,
+      'Não foi possível concluir a operação. Tente novamente em instantes.',
+    ),
 } as const;
 
 export type CodigoMsge = {

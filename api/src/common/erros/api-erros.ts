@@ -23,7 +23,8 @@ export function ApiErros() {
       type: RespostaErroDto,
     }),
     ApiForbiddenResponse({
-      description: 'Sem permissão para a funcionalidade ou acesso inativo',
+      description:
+        'Sem permissão para a funcionalidade, acesso inativo ou troca de senha pendente (MSGE-54)',
       type: RespostaErroDto,
     }),
     ApiNotFoundResponse({
@@ -39,12 +40,12 @@ export function ApiErros() {
       type: RespostaErroDto,
     }),
     ApiInternalServerErrorResponse({
-      description: 'Falha inesperada',
+      description: 'Falha inesperada (MSGE-57)',
       type: RespostaErroDto,
     }),
     ApiServiceUnavailableResponse({
       description:
-        'Serviço de autenticação sem resposta (SERVICO_INDISPONIVEL); não é sessão perdida',
+        'Serviço de autenticação sem resposta (MSGE-57); não é sessão perdida',
       type: RespostaErroDto,
     }),
   );

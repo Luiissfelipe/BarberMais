@@ -30,9 +30,9 @@ function mensagemPorStatus(status: number | undefined): EntradaMensagem {
     return { ...MensagensTecnicas.REQUISICAO_INVALIDA, status };
   }
   if (status !== undefined && status >= 500) {
-    return { ...MensagensTecnicas.ERRO_INTERNO, status };
+    return { ...Mensagens.MSGE_57(500), status };
   }
-  return MensagensTecnicas.ERRO_INTERNO;
+  return Mensagens.MSGE_57(500);
 }
 
 function descrever(excecao: unknown): { resumo: string; pilha?: string } {

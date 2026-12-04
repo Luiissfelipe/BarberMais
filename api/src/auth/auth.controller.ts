@@ -63,7 +63,7 @@ export class AuthController {
   @ApiOperation({ summary: 'Trocar a própria senha' })
   @ApiNoContentResponse({ description: 'Senha trocada' })
   @ApiServiceUnavailableResponse({
-    description: 'Serviço de autenticação indisponível (SERVICO_INDISPONIVEL)',
+    description: 'Serviço de autenticação indisponível (MSGE-57)',
     type: RespostaErroDto,
   })
   trocarSenha(
@@ -81,7 +81,7 @@ export class AuthController {
   @ApiOperation({ summary: 'Encerrar a sessão atual' })
   @ApiNoContentResponse({ description: 'Sessão encerrada' })
   @ApiServiceUnavailableResponse({
-    description: 'Serviço de autenticação indisponível (SERVICO_INDISPONIVEL)',
+    description: 'Serviço de autenticação indisponível (MSGE-57)',
     type: RespostaErroDto,
   })
   sair(
@@ -102,7 +102,7 @@ export class AuthController {
     type: RespostaErroDto,
   })
   @ApiServiceUnavailableResponse({
-    description: 'Serviço de autenticação indisponível (SERVICO_INDISPONIVEL)',
+    description: 'Serviço de autenticação indisponível (MSGE-57)',
     type: RespostaErroDto,
   })
   entrar(@Body() dto: LoginDto, @Req() req: Request): Promise<SessaoDto> {

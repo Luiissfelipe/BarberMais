@@ -1,7 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { ErroDeNegocio } from '../common/erros/erro-de-negocio.js';
 import { Mensagens } from '../common/mensagens/mensagens.js';
-import { MensagensTecnicas } from '../common/mensagens/mensagens-tecnicas.js';
 import {
   CredenciaisInvalidas,
   SenhaRecusada,
@@ -187,7 +186,7 @@ export class AuthService {
           operacao,
           statusSupabase: erro.status,
         });
-        throw new ErroDeNegocio(MensagensTecnicas.SERVICO_INDISPONIVEL);
+        throw new ErroDeNegocio(Mensagens.MSGE_57(503));
       }
       throw erro;
     }
@@ -212,7 +211,7 @@ export class AuthService {
           usuarioId,
           statusSupabase: erro.status,
         });
-        throw new ErroDeNegocio(MensagensTecnicas.SERVICO_INDISPONIVEL);
+        throw new ErroDeNegocio(Mensagens.MSGE_57(503));
       }
       throw erro;
     }

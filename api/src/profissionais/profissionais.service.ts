@@ -214,12 +214,10 @@ export class ProfissionaisService {
         throw erro;
       }
       if (erro.status === 429) {
-        throw new ErroDeNegocio(MensagensTecnicas.SERVICO_INDISPONIVEL);
+        throw new ErroDeNegocio(Mensagens.MSGE_57(503));
       }
       estado.senhaPossivelmenteAplicada = true;
-      estado.falhaIncerta = new ErroDeNegocio(
-        MensagensTecnicas.SERVICO_INDISPONIVEL,
-      );
+      estado.falhaIncerta = new ErroDeNegocio(Mensagens.MSGE_57(503));
       this.logger.debug('Resultado da senha temporária incerto no Supabase', {
         profissionalId: atual.id,
       });
@@ -341,11 +339,11 @@ export class ProfissionaisService {
       return new ErroDeNegocio(Mensagens.MSGE_04);
     }
     if (erro instanceof SupabaseIndisponivel && erro.status === 429) {
-      return new ErroDeNegocio(MensagensTecnicas.SERVICO_INDISPONIVEL);
+      return new ErroDeNegocio(Mensagens.MSGE_57(503));
     }
     estado.contaPossivelmenteAlterada = true;
     if (erro instanceof SupabaseIndisponivel) {
-      return new ErroDeNegocio(MensagensTecnicas.SERVICO_INDISPONIVEL);
+      return new ErroDeNegocio(Mensagens.MSGE_57(503));
     }
     return erro;
   }
@@ -491,7 +489,7 @@ export class ProfissionaisService {
         if (erro.status !== 429) {
           await this.registrarPossivelContaOrfa(email);
         }
-        throw new ErroDeNegocio(MensagensTecnicas.SERVICO_INDISPONIVEL);
+        throw new ErroDeNegocio(Mensagens.MSGE_57(503));
       }
       throw erro;
     }

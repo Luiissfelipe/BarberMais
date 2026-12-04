@@ -1,23 +1,6 @@
 import type { EntradaMensagem } from './entrada-mensagem.js';
 
 export const MensagensTecnicas = {
-  ERRO_INTERNO: {
-    codigo: 'ERRO_INTERNO',
-    status: 500,
-    texto:
-      'Não foi possível concluir a operação. Tente novamente em instantes.',
-  },
-  SERVICO_INDISPONIVEL: {
-    codigo: 'SERVICO_INDISPONIVEL',
-    status: 503,
-    texto:
-      'Não foi possível concluir a operação. Tente novamente em instantes.',
-  },
-  TROCA_DE_SENHA_PENDENTE: {
-    codigo: 'TROCA_DE_SENHA_PENDENTE',
-    status: 403,
-    texto: 'Troque a senha para continuar.',
-  },
   CONFIRMACAO_NECESSARIA: {
     codigo: 'CONFIRMACAO_NECESSARIA',
     status: 409,

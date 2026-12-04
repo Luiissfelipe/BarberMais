@@ -4,7 +4,6 @@ import { createRemoteJWKSet, errors, jwtVerify } from 'jose';
 import type { JWTPayload } from 'jose';
 import { ErroDeNegocio } from '../common/erros/erro-de-negocio.js';
 import { Mensagens } from '../common/mensagens/mensagens.js';
-import { MensagensTecnicas } from '../common/mensagens/mensagens-tecnicas.js';
 import type { VariaveisAmbiente } from '../config/env.validation.js';
 
 export interface SessaoDoToken {
@@ -90,7 +89,7 @@ export class ValidadorToken {
           erro: erro instanceof Error ? erro.name : 'desconhecido',
           codigo: (erro as { code?: unknown }).code,
         });
-        throw new ErroDeNegocio(MensagensTecnicas.SERVICO_INDISPONIVEL);
+        throw new ErroDeNegocio(Mensagens.MSGE_57(503));
       }
       throw new ErroDeNegocio(Mensagens.MSGE_48);
     }

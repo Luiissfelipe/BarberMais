@@ -5,7 +5,6 @@ import { ClsService } from 'nestjs-cls';
 import type { ContextoRequisicao } from '../common/contexto-requisicao.js';
 import { ErroDeNegocio } from '../common/erros/erro-de-negocio.js';
 import { Mensagens } from '../common/mensagens/mensagens.js';
-import { MensagensTecnicas } from '../common/mensagens/mensagens-tecnicas.js';
 import { AuthService } from './auth.service.js';
 import { CHAVE_PERFIS } from './decorators/perfis.decorator.js';
 import { CHAVE_PERMITIR_COM_TROCA_PENDENTE } from './decorators/permitir-com-troca-pendente.decorator.js';
@@ -47,7 +46,7 @@ export class AuthGuard implements CanActivate {
         alvos,
       )
     ) {
-      throw new ErroDeNegocio(MensagensTecnicas.TROCA_DE_SENHA_PENDENTE);
+      throw new ErroDeNegocio(Mensagens.MSGE_54);
     }
 
     const perfisExigidos = this.reflector.getAllAndOverride<
