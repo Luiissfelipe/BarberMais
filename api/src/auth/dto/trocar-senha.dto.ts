@@ -1,10 +1,18 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { IsNotEmpty, IsString, MaxLength, MinLength } from 'class-validator';
-import { msge } from '../../common/mensagens/mensagens.js';
+import {
+  Mensagens,
+  msge,
+  msgePreenchida,
+} from '../../common/mensagens/mensagens.js';
 import { SENHA_MAXIMA, SENHA_MINIMA } from '../../common/senha.js';
 
 export class TrocarSenhaDto {
-  @ApiProperty({ example: 'senha-em-uso', maxLength: 64 })
+  @ApiProperty({ example: 'senha-em-uso', maxLength: SENHA_MAXIMA })
+  @MaxLength(
+    SENHA_MAXIMA,
+    msgePreenchida(Mensagens.MSGE_55('Senha atual', SENHA_MAXIMA)),
+  )
   @IsString({ message: msge('MSGE-41') })
   @IsNotEmpty({ message: msge('MSGE-41') })
   senhaAtual!: string;
@@ -20,7 +28,11 @@ export class TrocarSenhaDto {
   @IsNotEmpty({ message: msge('MSGE-42') })
   novaSenha!: string;
 
-  @ApiProperty({ example: 'nova-senha-123', maxLength: 64 })
+  @ApiProperty({ example: 'nova-senha-123', maxLength: SENHA_MAXIMA })
+  @MaxLength(
+    SENHA_MAXIMA,
+    msgePreenchida(Mensagens.MSGE_55('Confirmar nova senha', SENHA_MAXIMA)),
+  )
   @IsString({ message: msge('MSGE-43') })
   @IsNotEmpty({ message: msge('MSGE-43') })
   confirmacao!: string;
