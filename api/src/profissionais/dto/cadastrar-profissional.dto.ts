@@ -11,6 +11,7 @@ import {
   ValidateIf,
 } from 'class-validator';
 import { msge } from '../../common/mensagens/mensagens.js';
+import { SENHA_MAXIMA, SENHA_MINIMA } from '../../common/senha.js';
 import { MaximoDeCaracteres, aparar } from '../../common/texto-dto.js';
 import {
   ComissaoProfissional,
@@ -20,8 +21,6 @@ import {
 import type { HorarioAtendimentoDto } from './horario-atendimento.dto.js';
 import { ListaDeHorarios } from './lista-de-horarios.decorator.js';
 
-const SENHA_MINIMA = 8;
-const SENHA_MAXIMA = 64;
 const EMAIL_MAXIMO = 80;
 
 function semAdministrador(dto: CadastrarProfissionalDto): boolean {

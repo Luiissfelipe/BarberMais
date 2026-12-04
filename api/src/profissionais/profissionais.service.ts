@@ -9,6 +9,7 @@ import { horarioValido } from '../common/horario.js';
 import { Mensagens } from '../common/mensagens/mensagens.js';
 import { MensagensTecnicas } from '../common/mensagens/mensagens-tecnicas.js';
 import { normalizarEmail } from '../common/normalizar-email.js';
+import { excedeBytesDaSenha } from '../common/senha.js';
 import { StatusCadastro } from '../generated/prisma/enums.js';
 import { Entidade, Operacao, Origem } from '../registro-operacao/operacao.js';
 import { RegistroOperacaoService } from '../registro-operacao/registro-operacao.service.js';
@@ -40,8 +41,6 @@ interface EstadoDaRedefinicao {
   senhaPossivelmenteAplicada: boolean;
   falhaIncerta: ErroDeNegocio | null;
 }
-
-const SENHA_MAXIMA_EM_BYTES = 72;
 
 function ausente(valor: string | null | undefined): boolean {
   return valor === undefined || valor === null || valor === '';
@@ -145,7 +144,7 @@ export class ProfissionaisService {
     if (atual.usuario.administrador) {
       throw new ErroDeNegocio(Mensagens.MSGE_51);
     }
-    if (Buffer.byteLength(dto.senhaTemporaria) > SENHA_MAXIMA_EM_BYTES) {
+    if (excedeBytesDaSenha(dto.senhaTemporaria)) {
       throw new ErroDeNegocio(Mensagens.MSGE_06);
     }
     if (dto.confirmarRedefinicao !== true) {
@@ -409,7 +408,7 @@ export class ProfissionaisService {
     }
     const email = normalizarEmail(dto.email);
     const senha = dto.senha;
-    if (Buffer.byteLength(senha) > SENHA_MAXIMA_EM_BYTES) {
+    if (excedeBytesDaSenha(senha)) {
       throw new ErroDeNegocio(Mensagens.MSGE_06);
     }
     if (await this.repository.existeEmail(email)) {
