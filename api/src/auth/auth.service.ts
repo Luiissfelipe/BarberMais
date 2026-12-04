@@ -2,6 +2,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import { ErroDeNegocio } from '../common/erros/erro-de-negocio.js';
 import type { EntradaMensagem } from '../common/mensagens/entrada-mensagem.js';
 import { Mensagens } from '../common/mensagens/mensagens.js';
+import { excedeBytesDaSenha } from '../common/senha.js';
 import {
   CredenciaisInvalidas,
   SenhaRecusada,
@@ -122,6 +123,9 @@ export class AuthService {
     dto: TrocarSenhaDto,
     ip: string | undefined,
   ): Promise<void> {
+    if (excedeBytesDaSenha(dto.novaSenha)) {
+      throw new ErroDeNegocio(Mensagens.MSGE_06);
+    }
     await this.conferirSenhaAtual(usuario, dto.senhaAtual, ip);
     if (dto.novaSenha === dto.senhaAtual) {
       throw new ErroDeNegocio(Mensagens.MSGE_45);
