@@ -22,6 +22,13 @@ export class InstalacaoRepository {
     });
   }
 
+  async existeAdministrador(): Promise<boolean> {
+    const total = await this.txHost.tx.usuario.count({
+      where: { administrador: true },
+    });
+    return total > 0;
+  }
+
   criarAdministrador(dados: NovoAdministrador): Promise<Usuario> {
     return this.txHost.tx.usuario.create({
       data: {

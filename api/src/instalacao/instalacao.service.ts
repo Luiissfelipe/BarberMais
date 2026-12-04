@@ -36,6 +36,11 @@ export class InstalacaoService {
       await this.conferirInstalado(existente, email);
       return;
     }
+    if (await this.repository.existeAdministrador()) {
+      throw new ErroInstalacao(
+        'Já existe um Administrador instalado, com outro e-mail; nada foi criado',
+      );
+    }
 
     const senha = this.config.get('ADMIN_SENHA', { infer: true });
     const nome = this.config.get('ADMIN_NOME', { infer: true });
