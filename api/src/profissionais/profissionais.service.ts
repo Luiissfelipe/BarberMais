@@ -5,6 +5,7 @@ import { BarbeariaService } from '../barbearia/barbearia.service.js';
 import { nomeDoDia, posicaoDoDia } from '../barbearia/dias-semana.js';
 import type { HorarioFuncionamentoRespostaDto } from '../barbearia/dto/horario-funcionamento-resposta.dto.js';
 import { ErroDeNegocio } from '../common/erros/erro-de-negocio.js';
+import { horarioValido } from '../common/horario.js';
 import { Mensagens } from '../common/mensagens/mensagens.js';
 import { MensagensTecnicas } from '../common/mensagens/mensagens-tecnicas.js';
 import { normalizarEmail } from '../common/normalizar-email.js';
@@ -41,11 +42,6 @@ interface EstadoDaRedefinicao {
 }
 
 const SENHA_MAXIMA_EM_BYTES = 72;
-const HORARIO_VALIDO = /^([01]\d|2[0-3]):[0-5]\d$/;
-
-function horarioValido(valor: string | null | undefined): valor is string {
-  return typeof valor === 'string' && HORARIO_VALIDO.test(valor);
-}
 
 function ausente(valor: string | null | undefined): boolean {
   return valor === undefined || valor === null || valor === '';
