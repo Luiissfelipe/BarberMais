@@ -1,4 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
+import { Transactional } from '@nestjs-cls/transactional';
 import { ErroDeNegocio } from '../common/erros/erro-de-negocio.js';
 import { horarioValido } from '../common/horario.js';
 import { Mensagens } from '../common/mensagens/mensagens.js';
@@ -7,6 +8,7 @@ import { BarbeariaRepository } from './barbearia.repository.js';
 import type {
   BarbeariaComHorarios,
   NovoHorario,
+  NovosDadosBarbearia,
 } from './barbearia.repository.js';
 import { DIAS_DA_SEMANA, nomeDoDia, posicaoDoDia } from './dias-semana.js';
 import type { AtualizarBarbeariaDto } from './dto/atualizar-barbearia.dto.js';
@@ -46,10 +48,15 @@ export class BarbeariaService {
     return converterParaDto(await this.obter());
   }
 
+  // Funcionamento vigente, que não muda até o fim da transação de quem chama
+  async travarFuncionamento(): Promise<BarbeariaDto['horarios']> {
+    await this.repository.travarParaLeitura();
+    return (await this.consultar()).horarios;
+  }
+
   async atualizar(dto: AtualizarBarbeariaDto): Promise<BarbeariaDto> {
     const horarios = this.validarHorarios(dto.horarios);
-    const atual = await this.obter();
-    const atualizada = await this.repository.atualizar(atual.id, {
+    const atualizada = await this.gravar({
       cep: dto.cep.replace('-', ''),
       logradouro: dto.logradouro,
       numero: dto.numero,
@@ -63,6 +70,19 @@ export class BarbeariaService {
       barbeariaId: atualizada.id,
     });
     return converterParaDto(atualizada);
+  }
+
+  @Transactional()
+  private async gravar(
+    dados: NovosDadosBarbearia,
+  ): Promise<BarbeariaComHorarios> {
+    await this.repository.travarParaAlteracao();
+    const fora = await this.repository.contarProfissionaisFora(dados.horarios);
+    if (fora > 0) {
+      throw new ErroDeNegocio(Mensagens.MSGE_58(fora));
+    }
+    const atual = await this.obter();
+    return this.repository.atualizar(atual.id, dados);
   }
 
   private async obter(): Promise<BarbeariaComHorarios> {

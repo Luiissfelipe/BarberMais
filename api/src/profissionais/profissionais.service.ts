@@ -259,10 +259,12 @@ export class ProfissionaisService {
   ): Promise<ProfissionalDto> {
     const profissional = novoEmail
       ? await this.gravarComTrocaDeEmail(atual, dados, novoEmail)
-      : await this.repository.atualizarDados(
-          atual.id,
-          dados,
-          atual.usuario.administrador ? {} : { nome: dados.nome },
+      : await this.gravarComFuncionamento(dados, () =>
+          this.repository.atualizarDados(
+            atual.id,
+            dados,
+            atual.usuario.administrador ? {} : { nome: dados.nome },
+          ),
         );
     this.logger.log('Profissional alterado', {
       profissionalId: profissional.id,
@@ -297,6 +299,7 @@ export class ProfissionaisService {
     novoEmail: string,
     estado: EstadoDaTroca,
   ): Promise<ProfissionalCompleto> {
+    await this.travarEConferirHorarios(dados);
     const emailVigente = await this.repository.travarEmailDoUsuario(
       atual.usuarioId,
     );
@@ -392,7 +395,9 @@ export class ProfissionaisService {
     if (dto.email !== undefined || dto.senha !== undefined) {
       throw new ErroDeNegocio(MensagensTecnicas.CAMPO_NAO_PERMITIDO);
     }
-    return this.repository.criarParaUsuario(dados, responsavel.id);
+    return this.gravarComFuncionamento(dados, () =>
+      this.repository.criarParaUsuario(dados, responsavel.id),
+    );
   }
 
   private async cadastrarComConta(
@@ -412,10 +417,9 @@ export class ProfissionaisService {
     }
     const contaId = await this.criarContaNoSupabase(email, senha);
     try {
-      return await this.repository.criarComConta(dados, {
-        id: contaId,
-        email,
-      });
+      return await this.gravarComFuncionamento(dados, () =>
+        this.repository.criarComConta(dados, { id: contaId, email }),
+      );
     } catch (erro) {
       if (await this.repository.existeUsuario(contaId)) {
         this.logger.error(
@@ -490,6 +494,23 @@ export class ProfissionaisService {
         },
       );
     }
+  }
+
+  @Transactional()
+  private async gravarComFuncionamento(
+    dados: DadosDoProfissional,
+    gravar: () => Promise<ProfissionalCompleto>,
+  ): Promise<ProfissionalCompleto> {
+    await this.travarEConferirHorarios(dados);
+    return gravar();
+  }
+
+  // Confere os horários contra o funcionamento, que não muda até o fim da transação
+  private async travarEConferirHorarios(
+    dados: DadosDoProfissional,
+  ): Promise<void> {
+    const funcionamento = await this.barbearia.travarFuncionamento();
+    this.validarHorarios(dados.horarios, funcionamento);
   }
 
   private validarHorarios(

@@ -206,6 +206,12 @@ export const Mensagens = {
       status,
       'Não foi possível concluir a operação. Tente novamente em instantes.',
     ),
+  MSGE_58: (profissionais: number) =>
+    mensagem(
+      'MSGE-58',
+      422,
+      `Há ${profissionais} profissional(is) com horário de atendimento fora do novo horário de funcionamento. Ajuste o(s) horário(s) antes de salvar.`,
+    ),
 } as const;
 
 export type CodigoMsge = {
