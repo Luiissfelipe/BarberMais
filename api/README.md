@@ -24,6 +24,7 @@ O comando sobe o PostgreSQL 18, aplica as migrations e sobe a API, mesmo com o b
 
 - Logs: `docker compose logs api`. Se a API não subir, veja `docker compose logs migrate`.
 - Parar: `docker compose down` mantém os dados; `docker compose down -v` **apaga** o banco.
+- Para subir também o painel, use o `docker-compose.yml` da raiz do repositório ([Como rodar](../README.md#como-rodar)), que inclui este arquivo e usa o mesmo banco.
 
 Depois da primeira subida, [instale o Administrador](#instalar-o-administrador).
 

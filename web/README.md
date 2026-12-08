@@ -80,7 +80,16 @@ As camadas seguem a mesma ideia da API (RNF-13): a tela (`features/`) não chama
 
 ## Docker (RNF-14)
 
-O `Dockerfile` gera uma imagem enxuta (saída `standalone` do Next.js), que sobe na porta 3001. As variáveis `NEXT_PUBLIC_*` entram como `--build-arg`, porque são embutidas no build:
+O `Dockerfile` gera uma imagem enxuta (saída `standalone` do Next.js), que sobe na porta 3001. As variáveis `NEXT_PUBLIC_*` entram como argumentos de build, porque são embutidas no build: se mudar alguma, construa a imagem de novo.
+
+O jeito mais simples é o `docker-compose.yml` da raiz do repositório, que sobe banco, API e painel juntos ([Como rodar](../README.md#como-rodar)). Ele lê as três variáveis do `.env` da raiz (modelo em `.env.example`, na raiz) e só sobe o painel depois que a API fica saudável. Na raiz:
+
+```bash
+cp .env.example .env           # e preencha os valores
+docker compose up -d --build   # http://localhost:3001
+```
+
+Para construir só a imagem do painel, sem o Compose:
 
 ```bash
 docker build -t barbermais-web \
@@ -90,4 +99,4 @@ docker build -t barbermais-web \
 docker run -p 3001:3001 barbermais-web
 ```
 
-Como essas variáveis vão para o navegador, use só a chave publicável. A chave secreta do Supabase nunca entra no build, no `.env.local` nem no `.env.example`.
+Como essas variáveis vão para o navegador, use só a chave publicável. A chave secreta do Supabase nunca entra no build, no `.env.local`, no `.env` da raiz nem nos `.env.example`.
