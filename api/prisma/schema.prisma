@@ -1,0 +1,144 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model Usuario {
+  id                  String             @id @db.Uuid
+  email               String
+  nome                String
+  administrador       Boolean            @default(false)
+  trocaSenhaPendente  Boolean            @default(false)
+  tentativasInvalidas Int                @default(0)
+  bloqueadoAte        DateTime?          @db.Timestamptz
+  registrosOperacao   RegistroOperacao[]
+  profissional        Profissional?
+}
+
+enum DiaSemana {
+  SEGUNDA
+  TERCA
+  QUARTA
+  QUINTA
+  SEXTA
+  SABADO
+  DOMINGO
+}
+
+model Barbearia {
+  id          String                 @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  cep         String                 @db.VarChar(8)
+  logradouro  String                 @db.VarChar(60)
+  numero      String                 @db.VarChar(10)
+  complemento String?                @db.VarChar(40)
+  bairro      String                 @db.VarChar(40)
+  cidade      String                 @db.VarChar(40)
+  uf          String                 @db.VarChar(2)
+  horarios    HorarioFuncionamento[]
+}
+
+model HorarioFuncionamento {
+  id          String    @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  barbeariaId String    @db.Uuid
+  diaSemana   DiaSemana
+  aberto      Boolean
+  abertura    String?   @db.VarChar(5)
+  fechamento  String?   @db.VarChar(5)
+  barbearia   Barbearia @relation(fields: [barbeariaId], references: [id], onDelete: Cascade)
+
+  @@unique([barbeariaId, diaSemana])
+}
+
+enum StatusCadastro {
+  ATIVO
+  INATIVO
+}
+
+model Servico {
+  id         String                   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  codigo     Int                      @unique @default(autoincrement())
+  nome       String                   @db.VarChar(60)
+  duracaoMin Int
+  preco      Decimal                  @db.Decimal(8, 2)
+  status     StatusCadastro           @default(ATIVO)
+  planos     ServicoPlanoAssinatura[]
+}
+
+model Profissional {
+  id                 String               @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  codigo             Int                  @unique @default(autoincrement())
+  nome               String               @db.VarChar(60)
+  especialidade      String               @db.VarChar(40)
+  percentualComissao Decimal              @db.Decimal(5, 2)
+  status             StatusCadastro       @default(ATIVO)
+  usuarioId          String               @unique @db.Uuid
+  usuario            Usuario              @relation(fields: [usuarioId], references: [id], onDelete: Restrict)
+  horarios           HorarioAtendimento[]
+}
+
+model HorarioAtendimento {
+  id             String       @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  profissionalId String       @db.Uuid
+  diaSemana      DiaSemana
+  inicio         String       @db.VarChar(5)
+  fim            String       @db.VarChar(5)
+  pausaInicio    String?      @db.VarChar(5)
+  pausaFim       String?      @db.VarChar(5)
+  profissional   Profissional @relation(fields: [profissionalId], references: [id], onDelete: Cascade)
+
+  @@unique([profissionalId, diaSemana])
+}
+
+model RegistroOperacao {
+  id            String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  operacao      String
+  entidade      String
+  idItem        String   @db.Uuid
+  valorAnterior String?
+  dataHora      DateTime @default(now()) @db.Timestamptz
+  responsavelId String?  @db.Uuid
+  responsavel   Usuario? @relation(fields: [responsavelId], references: [id], onDelete: Restrict)
+
+  @@index([idItem, dataHora])
+  @@index([responsavelId])
+}
+
+enum StatusCliente {
+  ATIVO
+  BLOQUEADO
+}
+
+model Cliente {
+  id                      String        @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  codigo                  Int           @unique @default(autoincrement())
+  nome                    String        @db.VarChar(60)
+  telefone                String        @unique @db.VarChar(15)
+  status                  StatusCliente @default(ATIVO)
+  anonimizado             Boolean       @default(false)
+  dataSolicitacaoExclusao DateTime?     @db.Date
+  dataAceitePolitica      DateTime?     @db.Date
+}
+
+model PlanoAssinatura {
+  id            String                   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  codigo        Int                      @unique @default(autoincrement())
+  nome          String                   @db.VarChar(60)
+  periodicidade String                   @default("Mensal") @db.VarChar(10)
+  preco         Decimal                  @db.Decimal(8, 2)
+  status        StatusCadastro           @default(ATIVO)
+  servicos      ServicoPlanoAssinatura[]
+}
+
+model ServicoPlanoAssinatura {
+  planoAssinaturaId String          @db.Uuid
+  servicoId         String          @db.Uuid
+  planoAssinatura   PlanoAssinatura @relation(fields: [planoAssinaturaId], references: [id], onDelete: Cascade)
+  servico           Servico         @relation(fields: [servicoId], references: [id], onDelete: Restrict)
+
+  @@id([planoAssinaturaId, servicoId])
+  @@index([servicoId])
+}
